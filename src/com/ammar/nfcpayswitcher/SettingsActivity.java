@@ -1,0 +1,609 @@
+package com.ammar.nfcpayswitcher;
+
+import android.app.Activity;
+import android.app.StatusBarManager;
+import android.content.ComponentName;
+import android.graphics.drawable.Icon;
+import android.os.Build;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.CompoundButton;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.Switch;
+import android.widget.TextView;
+import android.widget.Toast;
+
+public class SettingsActivity extends Activity {
+
+    private LinearLayout root;
+
+    private String t(String ar, String en) {
+        return Lang.t(this, ar, en);
+    }
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        ScrollView scroll = new ScrollView(this);
+        scroll.setBackgroundColor(Ui.BG);
+        root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(Ui.BG);
+        scroll.addView(root);
+        setContentView(scroll);
+        build();
+    }
+
+    private void build() {
+        Ui.applyDirection(this, root);
+        root.removeAllViews();
+        root.addView(buildHeader());
+
+        LinearLayout sheet = Ui.sheet(this, Color.WHITE);
+        root.addView(sheet);
+
+        // ---- Language ----
+        sheet.addView(Ui.sectionHeader(this, R.drawable.ic_globe,
+                t("اللغة", "Language"), null, -1, null));
+        addSpace(sheet, 14);
+        sheet.addView(languageSegmented());
+        addSpace(sheet, 26);
+
+        // ---- Optional app lock ----
+        sheet.addView(Ui.sectionHeader(this, R.drawable.ic_nfc,
+                t("قفل البرنامج", "App Lock"),
+                t("اختياري: لما البرنامج يفتح يطلب بصمة أو باسورد، أو يفتح على طول.",
+                  "Optional: ask for fingerprint or password on open, or open directly."),
+                -1, null));
+        addSpace(sheet, 14);
+        sheet.addView(lockSegmented());
+        addSpace(sheet, 26);
+
+        // ---- Which cards show on the front screen ----
+        sheet.addView(Ui.sectionHeader(this, R.drawable.ic_layers,
+                t("الكروت اللي تظهر في الواجهة", "Cards Shown on the Front Screen"),
+                t("اختار الكروت اللي تظهر في شاشة البرنامج والـ Widget.",
+                        "Choose which cards appear on the main screen and in the widget."),
+                -1, null));
+        addSpace(sheet, 14);
+        sheet.addView(infoBox(t(
+                "إخفاء كارت بيشيله من القائمة بس. الدفع مش هيتأثر لو هو الافتراضي.",
+                "Hiding a card removes it from the list only. Payment is not affected if it is the default.")));
+        addSpace(sheet, 16);
+
+        PaymentServices.Result result = PaymentServices.find(this);
+        if (result.payment.isEmpty()) {
+            sheet.addView(Ui.text(this, t("مفيش خدمة دفع ظاهرة على الموبايل.",
+                    "No payment service is visible on this phone."),
+                    15, false, Ui.MUTED));
+            return;
+        }
+
+        LinearLayout container = new LinearLayout(this);
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.setBackground(Ui.rounded(this, Color.WHITE, 18, Ui.BORDER, 1));
+        container.setPadding(Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6));
+
+        boolean first = true;
+        for (PaymentServices.Entry e : result.payment) {
+            if (!first) container.addView(Ui.divider(this));
+            container.addView(cardRow(e, true));
+            first = false;
+        }
+        sheet.addView(container);
+
+        TextView hint = Ui.text(this, t(
+                "ضغطة طويلة على أي كارت لتسميته باسم تعرفه.",
+                "Long-press a card to name it."),
+                12, false, Ui.MUTED);
+        hint.setPadding(Ui.dp(this, 4), Ui.dp(this, 14), Ui.dp(this, 4), 0);
+        sheet.addView(hint);
+        addSpace(sheet, 26);
+        sheet.addView(Ui.sectionHeader(this, R.drawable.ic_card,
+                t("طريقة التغيير", "Switching"), "", -1, null));
+        addSpace(sheet, 12);
+        sheet.addView(directCard());
+        addSpace(sheet, 10);
+        sheet.addView(helpButtons());
+
+        addSpace(sheet, 26);
+        sheet.addView(Ui.sectionHeader(this, R.drawable.ic_nfc,
+                t("اختصار مركز التحكم", "Control Center Shortcut"), "", -1, null));
+        addSpace(sheet, 12);
+        sheet.addView(tileCard());
+
+        addSpace(sheet, 26);
+        sheet.addView(Ui.sectionHeader(this, R.drawable.ic_nfc,
+                t("اختصار إمكانية الوصول", "Accessibility Shortcut"), "", -1, null));
+        addSpace(sheet, 12);
+        sheet.addView(accessibilityCard());
+
+        TextView credit = Ui.text(this, "TapSwitch · By Ammar Morad · v2.4",
+                12, false, Ui.MUTED);
+        credit.setGravity(Gravity.CENTER);
+        credit.setPadding(0, Ui.dp(this, 22), 0, 0);
+        sheet.addView(credit);
+    }
+
+    private View buildHeader() {
+        HeaderView header = Ui.header(this);
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+
+        TextView back = Ui.headerButton(this, Lang.isArabic(this) ? "→" : "←");
+        back.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { finish(); }
+        });
+        row.addView(back);
+
+        TextView title = Ui.text(this, t("الإعدادات", "Settings"), 23, true, Color.WHITE);
+        title.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), 0);
+        row.addView(title);
+        header.addView(row);
+        return header;
+    }
+
+    private View languageSegmented() {
+        LinearLayout wrap = new LinearLayout(this);
+        wrap.setOrientation(LinearLayout.HORIZONTAL);
+        wrap.setBackground(Ui.rounded(this, Color.WHITE, 16, Ui.BORDER, 1));
+        wrap.setPadding(Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4));
+
+        final String[] values = {"auto", "ar", "en"};
+        String[] labels = {"✦ " + t("تلقائي", "Auto"), "العربية", "English"};
+        String current = Lang.languageSetting(this);
+        for (int i = 0; i < values.length; i++) {
+            final String value = values[i];
+            boolean selected = value.equals(current);
+            TextView segment = Ui.text(this,
+                    (selected ? "✓ " : "") + labels[i],
+                    15, selected, selected ? Color.WHITE : Ui.INK);
+            segment.setGravity(Gravity.CENTER);
+            if (selected) {
+                segment.setBackground(Ui.rounded(this, Ui.BLUE, 13, 0, 0));
+            }
+            segment.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 12));
+            segment.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    Lang.setLanguageSetting(SettingsActivity.this, value);
+                    PaymentServices.updateWidgets(SettingsActivity.this);
+                    build();
+                }
+            });
+            wrap.addView(segment, new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        }
+        return wrap;
+    }
+
+    private View lockSegmented() {
+        LinearLayout wrap = new LinearLayout(this);
+        wrap.setOrientation(LinearLayout.HORIZONTAL);
+        wrap.setBackground(Ui.rounded(this, Color.WHITE, 16, Ui.BORDER, 1));
+        wrap.setPadding(Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4));
+
+        final String[] values = {AppLock.NONE, AppLock.BIOMETRIC, AppLock.PASSWORD};
+        String[] labels = {t("من غير", "None"), t("بصمة", "Fingerprint"),
+                t("باسورد", "Password")};
+        String current = AppLock.mode(this);
+        for (int i = 0; i < values.length; i++) {
+            final String value = values[i];
+            boolean selected = value.equals(current);
+            TextView segment = Ui.text(this,
+                    (selected ? "✓ " : "") + labels[i],
+                    15, selected, selected ? Color.WHITE : Ui.INK);
+            segment.setGravity(Gravity.CENTER);
+            if (selected) {
+                segment.setBackground(Ui.rounded(this, Ui.BLUE, 13, 0, 0));
+            }
+            segment.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 12));
+            segment.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { chooseLock(value); }
+            });
+            wrap.addView(segment, new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        }
+        return wrap;
+    }
+
+    private void chooseLock(String value) {
+        if (AppLock.BIOMETRIC.equals(value)
+                && !AppLock.biometricAvailable(this)) {
+            Toast.makeText(this,
+                    t("مفيش بصمة متسجلة على الموبايل ده",
+                      "No fingerprint is enrolled on this phone"),
+                    Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (AppLock.PASSWORD.equals(value)) {
+            passwordDialog();
+            return;
+        }
+        AppLock.setMode(this, value);
+        AppLock.markUnlocked();
+        build();
+    }
+
+    private void passwordDialog() {
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        int pad = Ui.dp(this, 20);
+        col.setPadding(pad, pad, pad, 0);
+        final android.widget.EditText first = new android.widget.EditText(this);
+        first.setHint(t("الباسورد الجديد", "New password"));
+        first.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        col.addView(first);
+        final android.widget.EditText second = new android.widget.EditText(this);
+        second.setHint(t("اكتبه تاني", "Type it again"));
+        second.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        col.addView(second);
+
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(t("قفل بباسورد", "Password lock"))
+                .setView(col)
+                .setPositiveButton(t("حفظ", "Save"),
+                        new android.content.DialogInterface.OnClickListener() {
+                            @Override public void onClick(
+                                    android.content.DialogInterface d, int w) {
+                                String a = first.getText().toString();
+                                String b = second.getText().toString();
+                                if (a.length() < 4) {
+                                    Toast.makeText(SettingsActivity.this,
+                                            t("الباسورد قصير، 4 حروف على الأقل",
+                                              "Password too short, at least 4 characters"),
+                                            Toast.LENGTH_LONG).show();
+                                    return;
+                                }
+                                if (!a.equals(b)) {
+                                    Toast.makeText(SettingsActivity.this,
+                                            t("الباسوردين مش زي بعض",
+                                              "The passwords do not match"),
+                                            Toast.LENGTH_LONG).show();
+                                    return;
+                                }
+                                AppLock.setPassword(SettingsActivity.this, a);
+                                AppLock.setMode(SettingsActivity.this, AppLock.PASSWORD);
+                                AppLock.markUnlocked();
+                                build();
+                            }
+                        })
+                .setNegativeButton(t("إلغاء", "Cancel"), null)
+                .show();
+    }
+
+    private View infoBox(String body) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.HORIZONTAL);
+        box.setGravity(Gravity.CENTER_VERTICAL);
+        box.setBackground(Ui.rounded(this, Ui.INFO_BG, 16, 0, 0));
+        int pad = Ui.dp(this, 14);
+        box.setPadding(pad, pad, pad, pad);
+        ImageView icon = new ImageView(this);
+        icon.setImageResource(R.drawable.ic_info);
+        icon.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(this, 26), Ui.dp(this, 26)));
+        box.addView(icon);
+        TextView text = Ui.text(this, body, 13, false, Ui.INK);
+        text.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), 0);
+        box.addView(text, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        return box;
+    }
+
+    private View cardRow(final PaymentServices.Entry e, boolean isPayment) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        int padH = Ui.dp(this, 10);
+        row.setPadding(padH, Ui.dp(this, 12), padH, Ui.dp(this, 12));
+        if (e.isDefault) {
+            row.setBackground(Ui.rounded(this, Ui.GREEN_BG, 14, 0, 0));
+        }
+        row.addView(Ui.appIcon(this, e, 52));
+
+        LinearLayout texts = new LinearLayout(this);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        texts.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 10), 0);
+        texts.addView(Ui.text(this,
+                isPayment ? PaymentServices.displayName(this, e) : e.appLabel,
+                17, true, Ui.INK));
+        String sub = e.appLabel;
+        if (e.isDefault) sub = sub + " · " + t("الافتراضي الآن", "Default now");
+        texts.addView(Ui.text(this, sub, 13, false, Ui.MUTED));
+        row.addView(texts, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        final Switch toggle = new Switch(this);
+        toggle.setChecked(PaymentServices.isVisible(this, e));
+        toggle.setTrackTintList(new ColorStateList(
+                new int[][]{{android.R.attr.state_checked}, {}},
+                new int[]{Ui.BLUE, Color.rgb(203, 213, 225)}));
+        toggle.setThumbTintList(new ColorStateList(
+                new int[][]{{android.R.attr.state_checked}, {}},
+                new int[]{Color.WHITE, Color.WHITE}));
+        toggle.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override public void onCheckedChanged(CompoundButton b, boolean checked) {
+                PaymentServices.setVisible(SettingsActivity.this, e, checked);
+                PaymentServices.updateWidgets(SettingsActivity.this);
+            }
+        });
+        row.addView(toggle);
+
+        row.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                toggle.setChecked(!toggle.isChecked());
+            }
+        });
+        if (isPayment) {
+            row.setOnLongClickListener(new View.OnLongClickListener() {
+                @Override public boolean onLongClick(View v) {
+                    Ui.renameDialog(SettingsActivity.this, e, new Runnable() {
+                        @Override public void run() { build(); }
+                    });
+                    return true;
+                }
+            });
+        }
+        return row;
+    }
+
+    /** Toggle: direct root switch vs the system Default wallet screen. */
+    private View directCard() {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setBackground(Ui.rounded(this, Color.WHITE, 18, Ui.BORDER, 1));
+        int pad = Ui.dp(this, 16);
+        card.setPadding(pad, pad, pad, pad);
+        card.addView(Ui.iconBox(this, R.drawable.ic_card,
+                Color.rgb(226, 236, 250), 48, 28, Ui.BLUE));
+        LinearLayout titles = new LinearLayout(this);
+        titles.setOrientation(LinearLayout.VERTICAL);
+        titles.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), 0);
+        titles.addView(Ui.text(this,
+                t("تغيير مباشر", "Direct switch"), 16, true, Ui.INK));
+        TextView sub = Ui.text(this,
+                t("يغيّر الكارت على طول، من غير شاشة Default wallet app. بيشتغل بالروت، أو من غير روت لو اديته الصلاحية مرة واحدة بـ adb أو Shizuku.",
+                  "Changes the card instantly, no Default wallet screen. Works with root, or without root after a one-time adb/Shizuku grant."),
+                13, false, Ui.MUTED);
+        sub.setPadding(0, Ui.dp(this, 3), 0, 0);
+        titles.addView(sub);
+        card.addView(titles, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        final Switch toggle = new Switch(this);
+        toggle.setChecked(Lang.directSwitch(this));
+        toggle.setTrackTintList(new ColorStateList(
+                new int[][]{{android.R.attr.state_checked}, {}},
+                new int[]{Ui.BLUE, Color.rgb(203, 213, 225)}));
+        toggle.setThumbTintList(new ColorStateList(
+                new int[][]{{android.R.attr.state_checked}, {}},
+                new int[]{Color.WHITE, Color.WHITE}));
+        toggle.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override public void onCheckedChanged(CompoundButton b, boolean checked) {
+                Lang.setDirectSwitch(SettingsActivity.this, checked);
+            }
+        });
+        card.addView(toggle);
+        card.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                toggle.setChecked(!toggle.isChecked());
+            }
+        });
+        return card;
+    }
+
+    /** Two help buttons under the direct-switch box: Shizuku and ADB. */
+    private View helpButtons() {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        String[] labels = {t("شرح Shizuku", "Shizuku help"),
+                t("شرح ADB", "ADB help")};
+        for (int i = 0; i < 2; i++) {
+            final boolean shizuku = i == 0;
+            TextView btn = Ui.text(this, labels[i], 15, true, Ui.BLUE);
+            btn.setGravity(Gravity.CENTER);
+            btn.setIncludeFontPadding(false);
+            btn.setBackground(Ui.rounded(this, Color.rgb(226, 236, 250), 14, 0, 0));
+            btn.setPadding(0, Ui.dp(this, 14), 0, Ui.dp(this, 14));
+            btn.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { helpDialog(shizuku); }
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            if (i == 0) lp.setMarginEnd(Ui.dp(this, 10));
+            row.addView(btn, lp);
+        }
+        return row;
+    }
+
+    private void helpDialog(boolean shizuku) {
+        final String command = shizuku
+                ? "pm grant com.ammar.nfcpayswitcher android.permission.WRITE_SECURE_SETTINGS"
+                : "adb shell pm grant com.ammar.nfcpayswitcher android.permission.WRITE_SECURE_SETTINGS";
+        String body;
+        if (shizuku) {
+            body = t(
+                "من غير روت ومن غير كمبيوتر، مرة واحدة بس:\n\n"
+                + "1. نزّل Shizuku من متجر Play.\n"
+                + "2. شغّله من جوه البرنامج بخيار Wireless debugging واعمل Pairing بالكود اللي هيظهر.\n"
+                + "3. نزّل aShell You من متجر Play واديله صلاحية Shizuku لما يطلبها.\n"
+                + "4. في aShell You اكتب الأمر ده ودوس تنفيذ:\n\n"
+                + command + "\n\n"
+                + "بعدها التغيير المباشر هيشتغل على طول، والصلاحية بتفضل حتى بعد Restart. Shizuku نفسه مش لازم يفضل شغال بعد المنح.",
+                "No root and no computer, one time only:\n\n"
+                + "1. Install Shizuku from the Play Store.\n"
+                + "2. Start it inside the app with Wireless debugging and pair with the code shown.\n"
+                + "3. Install aShell You from the Play Store and grant it Shizuku permission when asked.\n"
+                + "4. In aShell You, run this command:\n\n"
+                + command + "\n\n"
+                + "Direct switching then works instantly, and the grant survives reboot. Shizuku does not need to keep running after the grant.");
+        } else {
+            body = t(
+                "من الكمبيوتر، مرة واحدة بس:\n\n"
+                + "1. فعّل Developer options في الموبايل: الإعدادات، حول الهاتف، ودوس على Build number سبع مرات.\n"
+                + "2. من Developer options فعّل USB debugging.\n"
+                + "3. وصّل الموبايل بالكمبيوتر بكابل ووافق على رسالة السماح اللي هتظهر.\n"
+                + "4. على الكمبيوتر افتح Terminal أو CMD واكتب:\n\n"
+                + command + "\n\n"
+                + "بعدها التغيير المباشر هيشتغل على طول، والصلاحية بتفضل حتى بعد Restart.",
+                "From a computer, one time only:\n\n"
+                + "1. Enable Developer options: Settings, About phone, tap Build number seven times.\n"
+                + "2. In Developer options, enable USB debugging.\n"
+                + "3. Connect the phone by cable and accept the allow prompt.\n"
+                + "4. On the computer, open Terminal or CMD and run:\n\n"
+                + command + "\n\n"
+                + "Direct switching then works instantly, and the grant survives reboot.");
+        }
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(shizuku ? t("شرح Shizuku", "Shizuku help")
+                        : t("شرح ADB", "ADB help"))
+                .setMessage(body)
+                .setPositiveButton(t("نسخ الأمر", "Copy command"),
+                        new android.content.DialogInterface.OnClickListener() {
+                            @Override public void onClick(
+                                    android.content.DialogInterface d, int w) {
+                                android.content.ClipboardManager cm =
+                                        (android.content.ClipboardManager)
+                                                getSystemService(CLIPBOARD_SERVICE);
+                                if (cm != null) {
+                                    cm.setPrimaryClip(android.content.ClipData
+                                            .newPlainText("TapSwitch", command));
+                                }
+                                Toast.makeText(SettingsActivity.this,
+                                        t("الأمر اتنسخ", "Command copied"),
+                                        Toast.LENGTH_SHORT).show();
+                            }
+                        })
+                .setNegativeButton(t("إغلاق", "Close"), null)
+                .show();
+    }
+
+    /** Row that asks Android to add the TapSwitch tile to Quick Settings. */
+    private View tileCard() {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setBackground(Ui.rounded(this, Color.WHITE, 18, Ui.BORDER, 1));
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        int pad = Ui.dp(this, 16);
+        card.setPadding(pad, pad, pad, pad);
+        card.addView(Ui.iconBox(this, R.drawable.ic_nfc,
+                Color.rgb(226, 236, 250), 48, 28, Ui.BLUE));
+        LinearLayout titles = new LinearLayout(this);
+        titles.setOrientation(LinearLayout.VERTICAL);
+        titles.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), 0);
+        titles.addView(Ui.text(this,
+                t("أيقونة في مركز التحكم", "Icon in the control center"),
+                16, true, Ui.INK));
+        TextView sub = Ui.text(this,
+                t("زي الواي فاي والبلوتوث، والضغطة عليها تفتح اختيار الكارت.",
+                  "Like Wi-Fi and Bluetooth; tapping it opens card selection."),
+                13, false, Ui.MUTED);
+        sub.setPadding(0, Ui.dp(this, 3), 0, 0);
+        titles.addView(sub);
+        card.addView(titles, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView addBtn = Ui.text(this, t("إضافة", "Add"), 15, true, Color.WHITE);
+        addBtn.setGravity(Gravity.CENTER);
+        addBtn.setIncludeFontPadding(false);
+        addBtn.setBackground(Ui.rounded(this, Ui.BLUE, 14, 0, 0));
+        addBtn.setPadding(Ui.dp(this, 18), Ui.dp(this, 12), Ui.dp(this, 18), Ui.dp(this, 12));
+        card.addView(addBtn);
+        card.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { requestTile(); }
+        });
+        return card;
+    }
+
+    /** Row that opens system Accessibility settings to assign the shortcut. */
+    private View accessibilityCard() {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setBackground(Ui.rounded(this, Color.WHITE, 18, Ui.BORDER, 1));
+        int pad = Ui.dp(this, 16);
+        card.setPadding(pad, pad, pad, pad);
+        card.addView(Ui.iconBox(this, R.drawable.ic_nfc,
+                Color.rgb(226, 236, 250), 48, 28, Ui.BLUE));
+        LinearLayout titles = new LinearLayout(this);
+        titles.setOrientation(LinearLayout.VERTICAL);
+        titles.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), 0);
+        titles.addView(Ui.text(this,
+                t("زرار عائم لاختيار الكارت", "Floating button for card selection"),
+                16, true, Ui.INK));
+        TextView sub = Ui.text(this,
+                t("فعّل TapSwitch واختصاره من إعدادات إمكانية الوصول، والضغطة على الزرار العائم تفتح اختيار الكارت.",
+                  "Enable TapSwitch and its shortcut in Accessibility settings; tapping the floating button opens card selection."),
+                13, false, Ui.MUTED);
+        sub.setPadding(0, Ui.dp(this, 3), 0, 0);
+        titles.addView(sub);
+        card.addView(titles, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView openBtn = Ui.text(this, t("فتح", "Open"), 15, true, Color.WHITE);
+        openBtn.setGravity(Gravity.CENTER);
+        openBtn.setIncludeFontPadding(false);
+        openBtn.setBackground(Ui.rounded(this, Ui.BLUE, 14, 0, 0));
+        openBtn.setPadding(Ui.dp(this, 18), Ui.dp(this, 12), Ui.dp(this, 18), Ui.dp(this, 12));
+        card.addView(openBtn);
+        card.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                try {
+                    startActivity(new android.content.Intent(
+                            android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));
+                } catch (Exception ex) {
+                    Toast.makeText(SettingsActivity.this,
+                            t("مش قادر أفتح إعدادات إمكانية الوصول",
+                              "Could not open Accessibility settings"),
+                            Toast.LENGTH_LONG).show();
+                }
+            }
+        });
+        return card;
+    }
+
+    private void requestTile() {
+        if (Build.VERSION.SDK_INT >= 33) {
+            StatusBarManager sbm = (StatusBarManager) getSystemService(STATUS_BAR_SERVICE);
+            if (sbm != null) {
+                sbm.requestAddTileService(
+                        new ComponentName(this, TapTileService.class),
+                        "TapSwitch",
+                        Icon.createWithResource(this, R.drawable.ic_tile),
+                        new java.util.concurrent.Executor() {
+                            @Override public void execute(Runnable r) { r.run(); }
+                        },
+                        new java.util.function.Consumer<Integer>() {
+                            @Override public void accept(Integer result) {
+                                runOnUiThread(new Runnable() {
+                                    @Override public void run() {
+                                        Toast.makeText(SettingsActivity.this,
+                                                t("اسحب مركز التحكم من فوق هتلاقي أيقونة TapSwitch",
+                                                  "Pull down the control center to find the TapSwitch icon"),
+                                                Toast.LENGTH_LONG).show();
+                                    }
+                                });
+                            }
+                        });
+                return;
+            }
+        }
+        Toast.makeText(this,
+                t("اسحب مركز التحكم من فوق، دوس تعديل، وضيف أيقونة TapSwitch",
+                  "Pull down the control center, tap Edit, and add the TapSwitch icon"),
+                Toast.LENGTH_LONG).show();
+    }
+
+    private void addSpace(LinearLayout parent, int dpValue) {
+        View space = new View(this);
+        space.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, dpValue)));
+        parent.addView(space);
+    }
+}

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="accessibility_description">Opens TapSwitch card selection from the accessibility shortcut. It does not read screen content.</string>
+    <string name="widget_desc">Switch the NFC default payment card</string>
+</resources>
