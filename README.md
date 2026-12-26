@@ -45,4 +45,4 @@ The script creates a local signing key under `signing/` on first run and reuses 
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+PolyForm Noncommercial License 1.0.0. Free for personal and other noncommercial use; commercial use is not permitted. See [LICENSE](LICENSE).
