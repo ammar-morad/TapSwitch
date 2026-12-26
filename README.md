@@ -2,6 +2,8 @@
 
 **By Ammar Morad**
 
+[العربية](README.ar.md)
+
 Switch your phone's NFC default payment card in one tap.
 
 In Egypt, Google Wallet is not officially available and does not accept local cards, so every bank ships its own Pay app (CIB Pay, Telda, and others) and only one of them can be the phone's NFC default at a time. Changing it normally means digging through system settings. TapSwitch lists the payment services on your phone and switches the default directly.
