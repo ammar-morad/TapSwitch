@@ -202,7 +202,7 @@ public class MainActivity extends Activity {
         root.removeAllViews();
         bottomBar.removeAllViews();
         Ui.applyDirection(this, bottomBar);
-        TextView version = Ui.text(this, "By Ammar Morad · v2.7", 12, false, Ui.MUTED);
+        TextView version = Ui.text(this, "By Ammar Morad · v2.8.1", 12, false, Ui.MUTED);
         version.setGravity(Gravity.CENTER);
         version.setPadding(0, 0, 0, Ui.dp(this, 6));
         bottomBar.addView(version);
@@ -285,13 +285,23 @@ public class MainActivity extends Activity {
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
         titles.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 14), 0);
-        titles.addView(Ui.text(this, "TapSwitch",
-                23, true, Color.WHITE));
-        titles.addView(Ui.text(this, t("اختر كارت الدفع الافتراضي",
+        TextView brand = Ui.text(this, "TapSwitch", 23, true, Color.WHITE);
+        brand.setSingleLine(true);
+        brand.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        titles.addView(brand);
+        TextView brandSub = Ui.text(this, t("اختر كارت الدفع الافتراضي",
                 "Choose your default payment card"),
-                13, false, Color.rgb(205, 225, 250)));
+                13, false, Color.rgb(205, 225, 250));
+        brandSub.setSingleLine(true);
+        brandSub.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        titles.addView(brandSub);
         row.addView(titles, new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        row.addView(updatePill());
+        View pillSpace = new View(this);
+        pillSpace.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(this, 10), 1));
+        row.addView(pillSpace);
 
         android.widget.FrameLayout gearBox = Ui.iconBox(this, R.drawable.ic_gear,
                 android.graphics.Color.argb(56, 255, 255, 255), 48, 26, 0);
@@ -305,6 +315,49 @@ public class MainActivity extends Activity {
         row.addView(gear);
         header.addView(row);
         return header;
+    }
+
+
+    /** Update button in the home header, beside the gear: current version
+     *  and latest known version at a glance; tap checks now. */
+    private View updatePill() {
+        String current = "v" + Updates.currentVersion(this);
+        String latest = Updates.latestKnown(this);
+        boolean newer = Updates.updateAvailable(this);
+        LinearLayout pill = new LinearLayout(this);
+        pill.setOrientation(LinearLayout.VERTICAL);
+        pill.setGravity(Gravity.CENTER);
+        pill.setBackground(Ui.rounded(this,
+                newer ? Ui.GREEN : Color.argb(56, 255, 255, 255), 14, 0, 0));
+        pill.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), 0);
+        pill.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(this, 48)));
+        TextView top = Ui.text(this, current, 13, true, Color.WHITE);
+        top.setGravity(Gravity.CENTER);
+        top.setSingleLine(true);
+        top.setIncludeFontPadding(false);
+        pill.addView(top);
+        String sub = latest == null
+                ? t("دوس للتحقق", "tap to check")
+                : newer ? t("في تحديث v" + latest, "update v" + latest)
+                        : t("الأحدث v" + latest, "latest v" + latest);
+        TextView bottom = Ui.text(this, sub, 11, false,
+                newer ? Color.WHITE : Color.rgb(205, 225, 250));
+        bottom.setGravity(Gravity.CENTER);
+        bottom.setSingleLine(true);
+        bottom.setIncludeFontPadding(false);
+        pill.addView(bottom);
+        pill.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                Toast.makeText(MainActivity.this,
+                        t("بنتحقق من التحديثات…", "Checking for updates…"),
+                        Toast.LENGTH_SHORT).show();
+                Updates.check(MainActivity.this, true, new Runnable() {
+                    @Override public void run() { refresh(); }
+                });
+            }
+        });
+        return pill;
     }
 
     private LinearLayout infoCard(String title, String body) {

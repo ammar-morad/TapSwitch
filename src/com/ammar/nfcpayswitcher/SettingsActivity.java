@@ -22,6 +22,7 @@ import android.widget.Toast;
 public class SettingsActivity extends Activity {
 
     private LinearLayout root;
+    private ScrollView scroll;
 
     private String t(String ar, String en) {
         return Lang.t(this, ar, en);
@@ -30,7 +31,7 @@ public class SettingsActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        ScrollView scroll = new ScrollView(this);
+        scroll = new ScrollView(this);
         scroll.setBackgroundColor(Ui.BG);
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -40,181 +41,318 @@ public class SettingsActivity extends Activity {
         build();
     }
 
-    private int page = 0; // 0 home, 1..7 categories
-
-    private String[] pageTitles() {
-        return new String[]{
-                t("الإعدادات", "Settings"),
-                t("عام", "General"),
-                t("الكروت والافتراضي", "Cards & Default"),
-                t("الاختصارات", "Shortcuts"),
-                t("الأتمتة", "Automation"),
-                t("الإشعارات", "Notifications"),
-                t("النسخ والسجل", "Backup & History"),
-                t("عن TapSwitch", "About TapSwitch")};
-    }
-
     @Override
-    public void onBackPressed() {
-        if (page != 0) {
-            page = 0;
-            build();
-        } else {
-            super.onBackPressed();
-        }
+    protected void onActivityResult(int requestCode, int resultCode,
+                                    android.content.Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        handleBackupResult(requestCode, resultCode, data);
     }
 
+    // Single-open accordion: Cards open by default; opening a section
+    // closes the previously open one, tapping the open one closes it.
+    private int openIndex = 0;
+    private final java.util.List<LinearLayout> sectionCards =
+            new java.util.ArrayList<>();
+    private final java.util.List<LinearLayout> sectionContents =
+            new java.util.ArrayList<>();
+    private final java.util.List<android.widget.FrameLayout> chevronBadges =
+            new java.util.ArrayList<>();
+    private final java.util.List<ImageView> chevronIcons =
+            new java.util.ArrayList<>();
+
+    /** One page, accordion sections: short when closed, everything
+     *  expands in place, nothing hides behind navigation. */
     private void build() {
+        final int keepScroll = scroll == null ? 0 : scroll.getScrollY();
         Ui.applyDirection(this, root);
         root.removeAllViews();
+        sectionCards.clear();
+        sectionContents.clear();
+        chevronBadges.clear();
+        chevronIcons.clear();
         root.addView(buildHeader());
-        LinearLayout sheet = Ui.sheet(this, Color.WHITE);
+        LinearLayout sheet = Ui.sheet(this, Ui.BG);
+        sheet.setLayoutTransition(new android.animation.LayoutTransition());
         root.addView(sheet);
-        if (page == 0) {
-            buildHome(sheet);
-            return;
-        }
-        switch (page) {
-            case 1: buildGeneral(sheet); break;
-            case 2: buildCards(sheet); break;
-            case 3: buildShortcuts(sheet); break;
-            case 4: buildAutomation(sheet); break;
-            case 5: buildNotifications(sheet); break;
-            case 6: buildBackupHistory(sheet); break;
-            default: buildAbout(sheet); break;
+
+        // Pinned language card: always visible under the header, above
+        // every accordion section, so anyone can find and change the
+        // language even if they do not understand the current one.
+        sheet.addView(languageCard());
+
+        buildCards(section(sheet, 0, R.drawable.ic_card,
+                t("الكروت", "Cards"),
+                t("الظهور، الأساسي، الرجوع التلقائي، التغيير المباشر",
+                  "Visibility, primary, auto-revert, direct switch"), null));
+        buildLock(section(sheet, 1, R.drawable.ic_gear,
+                t("القفل", "App lock"),
+                t("قفل البصمة أو الباسورد عند الفتح",
+                  "Fingerprint or password lock on open"), null));
+        buildShortcuts(section(sheet, 2, R.drawable.ic_grid,
+                t("الاختصارات", "Shortcuts"),
+                t("مركز التحكم، الزرار العائم، اللانشر",
+                  "Control center, floating button, launcher"), null));
+        buildNotifications(section(sheet, 3, R.drawable.ic_bell,
+                t("الإشعارات", "Notifications"),
+                t("إشعار ثابت بالكارت الافتراضي",
+                  "Ongoing default-card notification"), null));
+        buildAutomation(section(sheet, 4, R.drawable.ic_bolt,
+                t("الأتمتة", "Automation"),
+                t("Tasker وأوامر التبديل الخارجية",
+                  "Tasker and external switch commands"), null));
+        buildBackupHistory(section(sheet, 5, R.drawable.ic_db,
+                t("النسخ والسجل", "Backup & history"),
+                t("تصدير واستيراد الإعدادات وسجل التبديلات",
+                  "Export/import settings, switch history"), null));
+        buildUpdates(section(sheet, 6, R.drawable.ic_globe,
+                t("التحديثات", "Updates"),
+                t("النسخة الحالية v2.8.1 وإشعارات النسخ الجديدة",
+                  "Current version v2.8.1, new-version alerts"),
+                updatesHeaderRow()));
+        buildAbout(section(sheet, 7, R.drawable.ic_info,
+                t("عن TapSwitch", "About TapSwitch"),
+                t("البرنامج بيعمل إيه ولينك GitHub",
+                  "What the app does, GitHub link"), null));
+
+        // Plain footer below all sections, outside every card.
+        TextView credit = Ui.text(this, "TapSwitch · By Ammar Morad · v2.8.1",
+                12, false, Ui.MUTED);
+        credit.setGravity(Gravity.CENTER);
+        credit.setPadding(0, Ui.dp(this, 14), 0, Ui.dp(this, 6));
+        sheet.addView(credit);
+
+        if (keepScroll > 0) {
+            scroll.post(new Runnable() {
+                @Override public void run() { scroll.scrollTo(0, keepScroll); }
+            });
         }
     }
 
-    private void buildHome(LinearLayout sheet) {
-        int[] icons = {R.drawable.ic_gear, R.drawable.ic_card, R.drawable.ic_grid,
-                R.drawable.ic_nfc, R.drawable.ic_info, R.drawable.ic_layers,
-                R.drawable.ic_info};
-        String[] subs = {
-                t("اللغة وقفل البرنامج", "Language and app lock"),
-                t("الكروت الظاهرة والأساسي وطريقة التغيير", "Visible cards, primary and switching"),
-                t("مركز التحكم والزرار العائم واختصارات اللانشر", "Control center, floating button, launcher"),
-                t("أوامر Tasker والأتمتة", "Tasker and automation commands"),
-                t("الإشعار الثابت وإشعارات التحديث", "Ongoing card status and update alerts"),
-                t("تصدير واستيراد الإعدادات وسجل التبديلات", "Export/import settings and switch history"),
-                t("النسخة 2.7 · By Ammar Morad", "Version 2.7 · By Ammar Morad")};
-        String[] titles = pageTitles();
-        for (int i = 1; i <= 7; i++) {
-            if (i > 1) addSpace(sheet, 9);
-            sheet.addView(categoryRow(icons[i - 1], titles[i], subs[i - 1], i));
-            if (i == 2) {
-                View mini = currentDefaultMini();
-                if (mini != null) {
-                    addSpace(sheet, 6);
-                    sheet.addView(mini);
-                }
-            }
-        }
-    }
-
-    private View categoryRow(int icon, String title, String subtitle, final int target) {
+    /** Always visible under the Updates header, even when collapsed:
+     *  current version + a Check now action. */
+    private View updatesHeaderRow() {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setBackground(Ui.rounded(this, Color.WHITE, 18, Ui.BORDER, 1));
-        row.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 14), 0);
-        row.setLayoutParams(new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 66)));
-        // Blue circle icon
+        TextView version = Ui.pill(this, "v2.8.1",
+                Color.rgb(220, 232, 250), Ui.BLUE_DEEP);
+        row.addView(version);
+        TextView check = Ui.text(this,
+                t("التحقق دلوقتي", "Check now"), 14, true, Color.WHITE);
+        check.setGravity(Gravity.CENTER);
+        check.setIncludeFontPadding(false);
+        check.setBackground(Ui.rounded(this, Ui.BLUE, 13, 0, 0));
+        check.setPadding(Ui.dp(this, 16), Ui.dp(this, 10),
+                Ui.dp(this, 16), Ui.dp(this, 10));
+        check.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                Updates.check(SettingsActivity.this, true);
+            }
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        lp.setMarginStart(Ui.dp(this, 12));
+        row.addView(check, lp);
+        return row;
+    }
+
+    /** Accordion section card; returns its content column. The header
+     *  (icon, title, contents subtitle, chevron badge) toggles in place.
+     *  Single-open: opening one section closes the previous. */
+    private LinearLayout section(LinearLayout sheet, final int index, int icon,
+                                 String title, String subtitle, View headerExtra) {
+        final LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        android.animation.LayoutTransition lt =
+                new android.animation.LayoutTransition();
+        lt.setDuration(220);
+        lt.enableTransitionType(android.animation.LayoutTransition.CHANGING);
+        card.setLayoutTransition(lt);
+        int padH = Ui.dp(this, 16);
+        int padV = Ui.dp(this, 13);
+        card.setPadding(padH, padV, padH, padV);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = Ui.dp(this, 10);
+        card.setLayoutParams(lp);
+        card.setElevation(Ui.dp(this, 1));
+
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.setMinimumHeight(Ui.dp(this, 52));
+        head.addView(iconCircle(icon));
+        LinearLayout texts = new LinearLayout(this);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        texts.setGravity(Gravity.CENTER_VERTICAL);
+        texts.setPadding(Ui.dp(this, 13), 0, Ui.dp(this, 10), 0);
+        TextView titleView = Ui.text(this, title, 17, true, Ui.BLUE_DEEP);
+        titleView.setIncludeFontPadding(false);
+        texts.addView(titleView);
+        TextView sub = Ui.text(this, subtitle, 12, false, Ui.MUTED);
+        sub.setIncludeFontPadding(false);
+        sub.setPadding(0, Ui.dp(this, 3), 0, 0);
+        texts.addView(sub);
+        head.addView(texts, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        // Chevron in a soft circular badge; rotates 0 -> 180 when open.
+        final android.widget.FrameLayout badge =
+                new android.widget.FrameLayout(this);
+        badge.setLayoutParams(new LinearLayout.LayoutParams(
+                Ui.dp(this, 34), Ui.dp(this, 34)));
+        final ImageView chevron = new ImageView(this);
+        chevron.setImageResource(R.drawable.ic_chevron_down);
+        badge.addView(chevron, new android.widget.FrameLayout.LayoutParams(
+                Ui.dp(this, 19), Ui.dp(this, 19), Gravity.CENTER));
+        head.addView(badge);
+        card.addView(head);
+
+        if (headerExtra != null) {
+            addSpace(card, 12);
+            card.addView(headerExtra);
+        }
+
+        final LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        View divider = new View(this);
+        divider.setBackgroundColor(Ui.BORDER);
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                Math.max(1, Ui.dp(this, 1)));
+        dlp.topMargin = Ui.dp(this, 13);
+        dlp.bottomMargin = Ui.dp(this, 15);
+        content.addView(divider, dlp);
+        card.addView(content);
+
+        sectionCards.add(card);
+        sectionContents.add(content);
+        chevronBadges.add(badge);
+        chevronIcons.add(chevron);
+        applySectionState(index, index == openIndex, false);
+
+        head.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { toggleSection(index); }
+        });
+
+        sheet.addView(card);
+        return content;
+    }
+
+    private void toggleSection(int index) {
+        if (index == openIndex) {
+            openIndex = -1;
+            applySectionState(index, false, true);
+            return;
+        }
+        int previous = openIndex;
+        openIndex = index;
+        if (previous >= 0) applySectionState(previous, false, true);
+        applySectionState(index, true, true);
+        // Keep the newly opened header in view after the animation.
+        final LinearLayout card = sectionCards.get(index);
+        scroll.postDelayed(new Runnable() {
+            @Override public void run() {
+                int top = card.getTop()
+                        + ((View) card.getParent()).getTop();
+                int target = Math.max(0, top - Ui.dp(SettingsActivity.this, 12));
+                if (target > scroll.getScrollY()) {
+                    scroll.smoothScrollTo(0, target);
+                }
+            }
+        }, 240);
+    }
+
+    private void applySectionState(int index, boolean isOpen, boolean animate) {
+        LinearLayout card = sectionCards.get(index);
+        LinearLayout content = sectionContents.get(index);
+        android.widget.FrameLayout badge = chevronBadges.get(index);
+        ImageView chevron = chevronIcons.get(index);
+        content.setVisibility(isOpen ? View.VISIBLE : View.GONE);
+        // Open section: subtle blue tint + stronger border; closed: white.
+        card.setBackground(Ui.rounded(this,
+                isOpen ? Color.rgb(246, 250, 255) : Color.WHITE, 20,
+                isOpen ? Color.rgb(174, 203, 244) : Ui.BORDER, 1));
+        android.graphics.drawable.GradientDrawable badgeBg =
+                new android.graphics.drawable.GradientDrawable();
+        badgeBg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        badgeBg.setColor(isOpen ? Ui.BLUE : Color.rgb(231, 239, 250));
+        badge.setBackground(badgeBg);
+        chevron.setColorFilter(isOpen ? Color.WHITE : Ui.BLUE);
+        float target = isOpen ? 180f : 0f;
+        if (animate) {
+            chevron.animate().rotation(target).setDuration(220)
+                    .setInterpolator(
+                            new android.view.animation.DecelerateInterpolator())
+                    .start();
+        } else {
+            chevron.setRotation(target);
+        }
+    }
+
+    private android.widget.FrameLayout iconCircle(int icon) {
         android.widget.FrameLayout circle = new android.widget.FrameLayout(this);
         android.graphics.drawable.GradientDrawable bg =
-                new android.graphics.drawable.GradientDrawable();
+                new android.graphics.drawable.GradientDrawable(
+                        android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                        new int[]{Color.rgb(24, 116, 232), Color.rgb(8, 72, 190)});
         bg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        bg.setColor(Ui.BLUE);
         circle.setBackground(bg);
         circle.setLayoutParams(new LinearLayout.LayoutParams(
-                Ui.dp(this, 46), Ui.dp(this, 46)));
+                Ui.dp(this, 44), Ui.dp(this, 44)));
         ImageView iv = new ImageView(this);
         iv.setImageResource(icon);
         iv.setColorFilter(Color.WHITE);
         circle.addView(iv, new android.widget.FrameLayout.LayoutParams(
-                Ui.dp(this, 25), Ui.dp(this, 25), Gravity.CENTER));
-        row.addView(circle);
+                Ui.dp(this, 24), Ui.dp(this, 24), Gravity.CENTER));
+        return circle;
+    }
+
+    /** Always-visible language card, bilingual label, options each in
+     *  their own language. Not part of the accordion. */
+    private View languageCard() {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(Ui.rounded(this, Color.WHITE, 20, Ui.BORDER, 1));
+        card.setElevation(Ui.dp(this, 1));
+        int padH = Ui.dp(this, 16);
+        int padV = Ui.dp(this, 13);
+        card.setPadding(padH, padV, padH, padV);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = Ui.dp(this, 10);
+        card.setLayoutParams(lp);
+
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.setMinimumHeight(Ui.dp(this, 52));
+        head.addView(iconCircle(R.drawable.ic_globe));
         LinearLayout texts = new LinearLayout(this);
         texts.setOrientation(LinearLayout.VERTICAL);
-        texts.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 8), 0);
-        TextView titleView = Ui.text(this, title, 17, true, Ui.INK);
-        titleView.setSingleLine(true);
-        titleView.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        texts.addView(titleView);
-        TextView sub = Ui.text(this, subtitle, 13, false, Ui.MUTED);
-        sub.setSingleLine(true);
-        sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        sub.setPadding(0, Ui.dp(this, 2), 0, 0);
+        texts.setGravity(Gravity.CENTER_VERTICAL);
+        texts.setPadding(Ui.dp(this, 13), 0, Ui.dp(this, 10), 0);
+        TextView title = Ui.text(this, "اللغة / Language", 17, true,
+                Ui.BLUE_DEEP);
+        title.setIncludeFontPadding(false);
+        texts.addView(title);
+        TextView sub = Ui.text(this,
+                "اختر لغة البرنامج / Choose the app language",
+                12, false, Ui.MUTED);
+        sub.setIncludeFontPadding(false);
+        sub.setPadding(0, Ui.dp(this, 3), 0, 0);
         texts.addView(sub);
-        row.addView(texts, new LinearLayout.LayoutParams(
+        head.addView(texts, new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        TextView chevron = Ui.text(this, Lang.isArabic(this) ? "‹" : "›",
-                24, true, Ui.MUTED);
-        chevron.setGravity(Gravity.CENTER);
-        chevron.setTextDirection(View.TEXT_DIRECTION_LTR);
-        row.addView(chevron);
-        row.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                page = target;
-                build();
-            }
-        });
-        return row;
+        card.addView(head);
+        addSpace(card, 12);
+        card.addView(languageSegmented());
+        return card;
     }
 
-    private View currentDefaultMini() {
-        try {
-            PaymentServices.Result result = PaymentServices.find(this);
-            for (PaymentServices.Entry e : result.payment) {
-                if (!e.isDefault) continue;
-                LinearLayout row = new LinearLayout(this);
-                row.setOrientation(LinearLayout.HORIZONTAL);
-                row.setGravity(Gravity.CENTER_VERTICAL);
-                row.setBackground(Ui.rounded(this, Ui.GREEN_BG, 16, 0, 0));
-                row.setPadding(Ui.dp(this, 14), Ui.dp(this, 8),
-                        Ui.dp(this, 14), Ui.dp(this, 8));
-                row.addView(Ui.appIcon(this, e, 40));
-                LinearLayout texts = new LinearLayout(this);
-                texts.setOrientation(LinearLayout.VERTICAL);
-                texts.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 8), 0);
-                texts.addView(Ui.text(this, PaymentServices.displayName(this, e),
-                        16, true, Ui.INK));
-                texts.addView(Ui.text(this,
-                        e.appLabel + " · " + t("الافتراضي الآن", "Default now"),
-                        12, false, Ui.MUTED));
-                row.addView(texts, new LinearLayout.LayoutParams(
-                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-                TextView check = Ui.text(this, "✓", 18, true, Color.WHITE);
-                check.setGravity(Gravity.CENTER);
-                android.graphics.drawable.GradientDrawable bg =
-                        new android.graphics.drawable.GradientDrawable();
-                bg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-                bg.setColor(Ui.GREEN);
-                check.setBackground(bg);
-                check.setLayoutParams(new LinearLayout.LayoutParams(
-                        Ui.dp(this, 30), Ui.dp(this, 30)));
-                row.addView(check);
-                row.setOnClickListener(new View.OnClickListener() {
-                    @Override public void onClick(View v) {
-                        page = 2;
-                        build();
-                    }
-                });
-                return row;
-            }
-        } catch (Exception ignored) {
-        }
-        return null;
-    }
-
-    private void buildGeneral(LinearLayout sheet) {
-        // ---- Language ----
-        sheet.addView(Ui.sectionHeader(this, R.drawable.ic_globe,
-                t("اللغة", "Language"), null, -1, null));
-        addSpace(sheet, 14);
-        sheet.addView(languageSegmented());
-        addSpace(sheet, 26);
-
+    private void buildLock(LinearLayout sheet) {
         // ---- Optional app lock ----
         sheet.addView(Ui.sectionHeader(this, R.drawable.ic_nfc,
                 t("قفل البرنامج", "App Lock"),
@@ -223,7 +361,6 @@ public class SettingsActivity extends Activity {
                 -1, null));
         addSpace(sheet, 14);
         sheet.addView(lockSegmented());
-        addSpace(sheet, 26);
     }
 
     private void buildCards(LinearLayout sheet) {
@@ -260,7 +397,7 @@ public class SettingsActivity extends Activity {
         } else {
             LinearLayout container = new LinearLayout(this);
             container.setOrientation(LinearLayout.VERTICAL);
-            container.setBackground(Ui.rounded(this, Color.WHITE, 18, Ui.BORDER, 1));
+            container.setBackground(Ui.rounded(this, Ui.BG, 18, Ui.BORDER, 1));
             container.setPadding(Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6));
             boolean first = true;
             for (java.util.List<PaymentServices.Entry> group : groups.values()) {
@@ -272,8 +409,8 @@ public class SettingsActivity extends Activity {
         }
 
         TextView hint = Ui.text(this, t(
-                "ضغطة طويلة على أي كارت لتسميته باسم تعرفه.",
-                "Long-press a card to name it."),
+                "ضغطة طويلة على أي كارت: تسمية، لون، أو تحريك ترتيبه.",
+                "Long-press a card: rename, color, or reorder it."),
                 12, false, Ui.MUTED);
         hint.setPadding(Ui.dp(this, 4), Ui.dp(this, 14), Ui.dp(this, 4), 0);
         sheet.addView(hint);
@@ -290,6 +427,7 @@ public class SettingsActivity extends Activity {
         addSpace(sheet, 10);
         sheet.addView(revertDurationSegmented());
 
+        addSpace(sheet, 26);
         sheet.addView(Ui.sectionHeader(this, R.drawable.ic_card,
                 t("طريقة التغيير", "Switching"), "", -1, null));
         addSpace(sheet, 12);
@@ -322,13 +460,9 @@ public class SettingsActivity extends Activity {
     }
 
     private void buildAutomation(LinearLayout sheet) {
-        // ---- Automation / Tasker ----
-        addSpace(sheet, 26);
-        sheet.addView(Ui.sectionHeader(this, R.drawable.ic_nfc,
-                t("الأتمتة وTasker", "Automation & Tasker"),
-                t("مقفولة افتراضيًا لأن أي برنامج يقدر يبعت أمر التبديل. فعّلها بس لو هتستخدمها.",
-                  "Off by default because any app can send the switch command. Enable only if you use it."),
-                -1, null));
+        sheet.addView(infoBox(t(
+                "مقفولة افتراضيًا لأن أي برنامج يقدر يبعت أمر التبديل. فعّلها بس لو هتستخدمها مع Tasker أو غيره.",
+                "Off by default because any app can send the switch command. Enable only if you use it with Tasker or similar.")));
         addSpace(sheet, 12);
         sheet.addView(toggleCard(
                 t("السماح بأوامر الأتمتة", "Allow automation commands"),
@@ -348,11 +482,6 @@ public class SettingsActivity extends Activity {
     }
 
     private void buildNotifications(LinearLayout sheet) {
-        // ---- Ongoing notification ----
-        addSpace(sheet, 26);
-        sheet.addView(Ui.sectionHeader(this, R.drawable.ic_info,
-                t("إشعار ثابت", "Ongoing notification"), "", -1, null));
-        addSpace(sheet, 12);
         sheet.addView(toggleCard(
                 t("إشعار بالكارت الافتراضي", "Default card notification"),
                 t("إشعار ثابت بيوريك الافتراضي الحالي وفيه زرار للكارت اللي بعده.",
@@ -365,14 +494,18 @@ public class SettingsActivity extends Activity {
                         Features.refreshOngoingNotification(SettingsActivity.this);
                     }
                 }));
+    }
 
-        // ---- Updates ----
-        addSpace(sheet, 26);
-        sheet.addView(Ui.sectionHeader(this, R.drawable.ic_globe,
-                t("التحديثات", "Updates"),
-                t("البرنامج بيستخدم النت لحاجة واحدة بس: التحقق من نسخة جديدة على GitHub. مبيبعتش أي بيانات عنك أو عن كروتك.",
-                  "The app uses the internet for one thing only: checking GitHub for a new version. It sends no data about you or your cards."),
-                -1, null));
+    private void buildUpdates(LinearLayout sheet) {
+        String latest = Updates.latestKnown(this);
+        String versions = latest == null
+                ? t("النسخة الحالية v2.8.1، ولسه ما اتحققش من أحدث نسخة.",
+                    "Current version v2.8.1; latest version not checked yet.")
+                : t("انت على v2.8.1 · الأحدث v" + latest + ".",
+                    "You are on v2.8.1 · latest v" + latest + ".");
+        sheet.addView(infoBox(versions + " " + t(
+                "البرنامج بيستخدم النت لحاجة واحدة بس: التحقق من نسخة جديدة على GitHub. مبيبعتش أي بيانات عنك أو عن كروتك.",
+                "The app uses the internet for one thing only: checking GitHub for a new version. It sends no data about you or your cards.")));
         addSpace(sheet, 12);
         sheet.addView(toggleCard(
                 t("إشعارات التحديث", "Update notifications"),
@@ -386,37 +519,16 @@ public class SettingsActivity extends Activity {
                     }
                 }));
         addSpace(sheet, 10);
-        TextView checkBtn = Ui.text(this,
+        sheet.addView(actionButton(
                 t("التحقق من التحديثات دلوقتي", "Check for updates now"),
-                15, true, Ui.BLUE);
-        checkBtn.setGravity(Gravity.CENTER);
-        checkBtn.setIncludeFontPadding(false);
-        checkBtn.setBackground(Ui.rounded(this, Color.rgb(226, 236, 250), 14, 0, 0));
-        checkBtn.setPadding(0, Ui.dp(this, 14), 0, Ui.dp(this, 14));
-        checkBtn.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                Updates.check(SettingsActivity.this, true);
-            }
-        });
-        sheet.addView(checkBtn);
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        Updates.check(SettingsActivity.this, true);
+                    }
+                }));
     }
 
     private void buildBackupHistory(LinearLayout sheet) {
-        // ---- Switch history ----
-        addSpace(sheet, 26);
-        sheet.addView(Ui.sectionHeader(this, R.drawable.ic_layers,
-                t("سجل التبديلات", "Switch history"),
-                t("آخر تبديلاتك بالوقت، محفوظة على موبايلك بس.",
-                  "Your latest switches with times, stored only on your phone."),
-                -1, null));
-        addSpace(sheet, 12);
-        sheet.addView(actionButton(t("عرض السجل", "View history"),
-                new View.OnClickListener() {
-                    @Override public void onClick(View v) { historyDialog(); }
-                }));
-
-        // ---- Backup export/import ----
-        addSpace(sheet, 26);
         sheet.addView(Ui.sectionHeader(this, R.drawable.ic_info,
                 t("نسخة احتياطية للإعدادات", "Settings backup"),
                 t("ملف واحد فيه أسماء الكروت والترتيب والألوان والإعدادات. باسورد القفل مش بيتصدّر.",
@@ -439,28 +551,63 @@ public class SettingsActivity extends Activity {
                 }), new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         sheet.addView(backupRow);
+
+        addSpace(sheet, 26);
+        sheet.addView(Ui.sectionHeader(this, R.drawable.ic_layers,
+                t("سجل التبديلات", "Switch history"),
+                t("آخر تبديلاتك بالوقت، محفوظة على موبايلك بس.",
+                  "Your latest switches with times, stored only on your phone."),
+                -1, null));
+        addSpace(sheet, 12);
+        LinearLayout historyRow = new LinearLayout(this);
+        historyRow.setOrientation(LinearLayout.HORIZONTAL);
+        TextView viewBtn = actionButton(t("عرض السجل", "View history"),
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) { historyDialog(); }
+                });
+        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        hlp.setMarginEnd(Ui.dp(this, 10));
+        historyRow.addView(viewBtn, hlp);
+        historyRow.addView(actionButton(t("مسح السجل", "Clear history"),
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) { clearHistoryConfirm(); }
+                }), new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        sheet.addView(historyRow);
+    }
+
+    private void clearHistoryConfirm() {
+        if (Features.historyLines(this).isEmpty()) {
+            Toast.makeText(this, t("السجل فاضي أصلًا", "History is already empty"),
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(t("مسح السجل", "Clear history"))
+                .setMessage(t("تمسح سجل التبديلات كله؟", "Clear the whole switch history?"))
+                .setPositiveButton(t("مسح", "Clear"),
+                        new android.content.DialogInterface.OnClickListener() {
+                            @Override public void onClick(
+                                    android.content.DialogInterface d, int w) {
+                                Features.clearHistory(SettingsActivity.this);
+                                Toast.makeText(SettingsActivity.this,
+                                        t("السجل اتمسح", "History cleared"),
+                                        Toast.LENGTH_SHORT).show();
+                            }
+                        })
+                .setNegativeButton(t("إلغاء", "Cancel"), null)
+                .show();
     }
 
     private void buildAbout(LinearLayout sheet) {
-        // ---- About / explainer ----
-        addSpace(sheet, 26);
-        sheet.addView(Ui.sectionHeader(this, R.drawable.ic_info,
-                t("عن TapSwitch", "About TapSwitch"), "", -1, null));
-        addSpace(sheet, 12);
-        TextView aboutBtn = Ui.text(this,
+        sheet.addView(actionButton(
                 t("TapSwitch بيعمل إيه؟", "What does TapSwitch do?"),
-                15, true, Ui.BLUE);
-        aboutBtn.setGravity(Gravity.CENTER);
-        aboutBtn.setIncludeFontPadding(false);
-        aboutBtn.setBackground(Ui.rounded(this, Color.rgb(226, 236, 250), 14, 0, 0));
-        aboutBtn.setPadding(0, Ui.dp(this, 14), 0, Ui.dp(this, 14));
-        aboutBtn.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                Features.showExplainer(SettingsActivity.this);
-            }
-        });
-        sheet.addView(aboutBtn);
-
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        Features.showExplainer(SettingsActivity.this);
+                    }
+                }));
         addSpace(sheet, 10);
         sheet.addView(actionButton("GitHub · ammar-morad/TapSwitch",
                 new View.OnClickListener() {
@@ -474,11 +621,6 @@ public class SettingsActivity extends Activity {
                         }
                     }
                 }));
-        TextView credit = Ui.text(this, "TapSwitch · By Ammar Morad · v2.7",
-                12, false, Ui.MUTED);
-        credit.setGravity(Gravity.CENTER);
-        credit.setPadding(0, Ui.dp(this, 22), 0, 0);
-        sheet.addView(credit);
     }
 
     private View buildHeader() {
@@ -489,25 +631,113 @@ public class SettingsActivity extends Activity {
 
         TextView back = Ui.headerButton(this, Lang.isArabic(this) ? "→" : "←");
         back.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { onBackPressed(); }
+            @Override public void onClick(View v) { finish(); }
         });
         row.addView(back);
 
-        TextView title = Ui.text(this, pageTitles()[page], 23, true, Color.WHITE);
-        title.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), 0);
-        row.addView(title);
+        android.widget.ImageView appIcon = new android.widget.ImageView(this);
+        appIcon.setImageResource(R.drawable.ic_app_icon);
+        LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(
+                Ui.dp(this, 50), Ui.dp(this, 50));
+        iconLp.setMarginStart(Ui.dp(this, 12));
+        row.addView(appIcon, iconLp);
+
+        LinearLayout titles = new LinearLayout(this);
+        titles.setOrientation(LinearLayout.VERTICAL);
+        titles.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 8), 0);
+        TextView brand = Ui.text(this, "TapSwitch", 24, true, Color.WHITE);
+        brand.setSingleLine(true);
+        titles.addView(brand);
+        TextView sub = Ui.text(this, t("مدير دفع NFC", "NFC Payment Manager"),
+                13, false, Color.rgb(205, 225, 250));
+        sub.setSingleLine(true);
+        titles.addView(sub);
+        row.addView(titles, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        row.addView(headerMotif());
         header.addView(row);
+
+        TextView big = Ui.text(this, t("الإعدادات", "Settings"), 30, true, Color.WHITE);
+        big.setPadding(0, Ui.dp(this, 16), 0, 0);
+        header.addView(big);
         return header;
+    }
+
+    /** Decorative phone/card motif drawn from shapes + the NFC icon,
+     *  echoing the reference without copying its artwork. */
+    private View headerMotif() {
+        android.widget.FrameLayout motif = new android.widget.FrameLayout(this);
+        motif.setLayoutParams(new LinearLayout.LayoutParams(
+                Ui.dp(this, 88), Ui.dp(this, 74)));
+        // Phone slab, tilted
+        View phone = new View(this);
+        android.graphics.drawable.GradientDrawable phoneBg =
+                new android.graphics.drawable.GradientDrawable(
+                        android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                        new int[]{Color.rgb(10, 40, 110), Color.rgb(20, 90, 200)});
+        phoneBg.setCornerRadius(Ui.dp(this, 12));
+        phoneBg.setStroke(Ui.dp(this, 2), Color.argb(160, 140, 200, 255));
+        phone.setBackground(phoneBg);
+        phone.setRotation(14f);
+        android.widget.FrameLayout.LayoutParams phoneLp =
+                new android.widget.FrameLayout.LayoutParams(
+                        Ui.dp(this, 46), Ui.dp(this, 76));
+        phoneLp.leftMargin = Ui.dp(this, 6);
+        motif.addView(phone, phoneLp);
+        ImageView nfc = new ImageView(this);
+        nfc.setImageResource(R.drawable.ic_nfc);
+        nfc.setColorFilter(Color.rgb(150, 210, 255));
+        nfc.setRotation(14f);
+        android.widget.FrameLayout.LayoutParams nfcLp =
+                new android.widget.FrameLayout.LayoutParams(
+                        Ui.dp(this, 34), Ui.dp(this, 34));
+        nfcLp.leftMargin = Ui.dp(this, 12);
+        nfcLp.topMargin = Ui.dp(this, 14);
+        motif.addView(nfc, nfcLp);
+        // Card slab in front
+        android.widget.FrameLayout cardSlab = new android.widget.FrameLayout(this);
+        android.graphics.drawable.GradientDrawable cardBg =
+                new android.graphics.drawable.GradientDrawable(
+                        android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                        new int[]{Color.rgb(40, 110, 240), Color.rgb(110, 60, 220)});
+        cardBg.setCornerRadius(Ui.dp(this, 9));
+        cardBg.setStroke(Ui.dp(this, 1), Color.argb(170, 190, 220, 255));
+        cardSlab.setBackground(cardBg);
+        cardSlab.setRotation(-8f);
+        View chip = new View(this);
+        chip.setBackground(Ui.rounded(this, Color.rgb(250, 205, 90), 3, 0, 0));
+        android.widget.FrameLayout.LayoutParams chipLp =
+                new android.widget.FrameLayout.LayoutParams(
+                        Ui.dp(this, 15), Ui.dp(this, 11));
+        chipLp.leftMargin = Ui.dp(this, 8);
+        chipLp.topMargin = Ui.dp(this, 9);
+        cardSlab.addView(chip, chipLp);
+        ImageView cardNfc = new ImageView(this);
+        cardNfc.setImageResource(R.drawable.ic_nfc);
+        cardNfc.setColorFilter(Color.WHITE);
+        android.widget.FrameLayout.LayoutParams cnLp =
+                new android.widget.FrameLayout.LayoutParams(
+                        Ui.dp(this, 18), Ui.dp(this, 18), Gravity.END);
+        cnLp.topMargin = Ui.dp(this, 6);
+        cnLp.rightMargin = Ui.dp(this, 6);
+        cardSlab.addView(cardNfc, cnLp);
+        android.widget.FrameLayout.LayoutParams cardLp =
+                new android.widget.FrameLayout.LayoutParams(
+                        Ui.dp(this, 62), Ui.dp(this, 40));
+        cardLp.leftMargin = Ui.dp(this, 30);
+        cardLp.topMargin = Ui.dp(this, 34);
+        motif.addView(cardSlab, cardLp);
+        return motif;
     }
 
     private View languageSegmented() {
         LinearLayout wrap = new LinearLayout(this);
         wrap.setOrientation(LinearLayout.HORIZONTAL);
-        wrap.setBackground(Ui.rounded(this, Color.WHITE, 16, Ui.BORDER, 1));
+        wrap.setBackground(Ui.rounded(this, Ui.BG, 16, Ui.BORDER, 1));
         wrap.setPadding(Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4));
 
         final String[] values = {"auto", "ar", "en"};
-        String[] labels = {"✦ " + t("تلقائي", "Auto"), "العربية", "English"};
+        String[] labels = {"Auto", "عربي", "English"};
         String current = Lang.languageSetting(this);
         for (int i = 0; i < values.length; i++) {
             final String value = values[i];
@@ -536,7 +766,7 @@ public class SettingsActivity extends Activity {
     private View lockSegmented() {
         LinearLayout wrap = new LinearLayout(this);
         wrap.setOrientation(LinearLayout.HORIZONTAL);
-        wrap.setBackground(Ui.rounded(this, Color.WHITE, 16, Ui.BORDER, 1));
+        wrap.setBackground(Ui.rounded(this, Ui.BG, 16, Ui.BORDER, 1));
         wrap.setPadding(Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4));
 
         final String[] values = {AppLock.NONE, AppLock.BIOMETRIC, AppLock.PASSWORD};
@@ -699,9 +929,7 @@ public class SettingsActivity extends Activity {
         if (isPayment) {
             row.setOnLongClickListener(new View.OnLongClickListener() {
                 @Override public boolean onLongClick(View v) {
-                    Ui.renameDialog(SettingsActivity.this, e, new Runnable() {
-                        @Override public void run() { build(); }
-                    });
+                    cardMenu(e);
                     return true;
                 }
             });
@@ -714,7 +942,7 @@ public class SettingsActivity extends Activity {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.HORIZONTAL);
         card.setGravity(Gravity.CENTER_VERTICAL);
-        card.setBackground(Ui.rounded(this, Color.WHITE, 18, Ui.BORDER, 1));
+        card.setBackground(Ui.rounded(this, Ui.BG, 18, Ui.BORDER, 1));
         int pad = Ui.dp(this, 16);
         card.setPadding(pad, pad, pad, pad);
         card.addView(Ui.iconBox(this, R.drawable.ic_card,
@@ -844,7 +1072,7 @@ public class SettingsActivity extends Activity {
     private View tileCard() {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.HORIZONTAL);
-        card.setBackground(Ui.rounded(this, Color.WHITE, 18, Ui.BORDER, 1));
+        card.setBackground(Ui.rounded(this, Ui.BG, 18, Ui.BORDER, 1));
         card.setGravity(Gravity.CENTER_VERTICAL);
         int pad = Ui.dp(this, 16);
         card.setPadding(pad, pad, pad, pad);
@@ -881,7 +1109,7 @@ public class SettingsActivity extends Activity {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.HORIZONTAL);
         card.setGravity(Gravity.CENTER_VERTICAL);
-        card.setBackground(Ui.rounded(this, Color.WHITE, 18, Ui.BORDER, 1));
+        card.setBackground(Ui.rounded(this, Ui.BG, 18, Ui.BORDER, 1));
         int pad = Ui.dp(this, 16);
         card.setPadding(pad, pad, pad, pad);
         card.addView(Ui.iconBox(this, R.drawable.ic_nfc,
@@ -936,7 +1164,7 @@ public class SettingsActivity extends Activity {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.HORIZONTAL);
         card.setGravity(Gravity.CENTER_VERTICAL);
-        card.setBackground(Ui.rounded(this, Color.WHITE, 18, Ui.BORDER, 1));
+        card.setBackground(Ui.rounded(this, Ui.BG, 18, Ui.BORDER, 1));
         int pad = Ui.dp(this, 16);
         card.setPadding(pad, pad, pad, pad);
         card.addView(Ui.iconBox(this, R.drawable.ic_info,
@@ -945,7 +1173,7 @@ public class SettingsActivity extends Activity {
         titles.setOrientation(LinearLayout.VERTICAL);
         titles.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), 0);
         titles.addView(Ui.text(this, title, 16, true, Ui.INK));
-        TextView sub = Ui.text(this, subtitle, 13, false, Ui.MUTED);
+        TextView sub = Ui.text(this, subtitle, 12, false, Ui.MUTED);
         sub.setPadding(0, Ui.dp(this, 3), 0, 0);
         titles.addView(sub);
         card.addView(titles, new LinearLayout.LayoutParams(
@@ -972,7 +1200,7 @@ public class SettingsActivity extends Activity {
                            final java.util.function.IntConsumer onPick) {
         LinearLayout wrap = new LinearLayout(this);
         wrap.setOrientation(LinearLayout.HORIZONTAL);
-        wrap.setBackground(Ui.rounded(this, Color.WHITE, 16, Ui.BORDER, 1));
+        wrap.setBackground(Ui.rounded(this, Ui.BG, 16, Ui.BORDER, 1));
         wrap.setPadding(Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4));
         for (int i = 0; i < labels.length; i++) {
             final int index = i;
@@ -1028,7 +1256,7 @@ public class SettingsActivity extends Activity {
                 PaymentServices.visiblePayment(this, result);
         LinearLayout container = new LinearLayout(this);
         container.setOrientation(LinearLayout.VERTICAL);
-        container.setBackground(Ui.rounded(this, Color.WHITE, 18, Ui.BORDER, 1));
+        container.setBackground(Ui.rounded(this, Ui.BG, 18, Ui.BORDER, 1));
         container.setPadding(Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6));
         if (visible.isEmpty()) {
             TextView empty = Ui.text(this,
@@ -1160,10 +1388,8 @@ public class SettingsActivity extends Activity {
         }
     }
 
-    @Override
-    protected void onActivityResult(int requestCode, int resultCode,
+    private void handleBackupResult(int requestCode, int resultCode,
                                     android.content.Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
         if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
         android.net.Uri uri = data.getData();
         try {
@@ -1263,6 +1489,73 @@ public class SettingsActivity extends Activity {
                 t("اسحب مركز التحكم من فوق، دوس تعديل، وضيف أيقونة TapSwitch",
                   "Pull down the control center, tap Edit, and add the TapSwitch icon"),
                 Toast.LENGTH_LONG).show();
+    }
+
+
+    private void cardMenu(final PaymentServices.Entry e) {
+        final String[] items = {
+                t("تسمية الكارت", "Rename card"),
+                t("لون الكارت", "Card color"),
+                t("تحريك لفوق", "Move up"),
+                t("تحريك لتحت", "Move down")};
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(PaymentServices.displayName(this, e))
+                .setItems(items, new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(
+                            android.content.DialogInterface d, int which) {
+                        if (which == 0) {
+                            Ui.renameDialog(SettingsActivity.this, e, new Runnable() {
+                                @Override public void run() { build(); }
+                            });
+                        } else if (which == 1) {
+                            colorDialog(e);
+                        } else {
+                            moveCard(e, which == 2 ? -1 : 1);
+                        }
+                    }
+                })
+                .show();
+    }
+
+    private void colorDialog(final PaymentServices.Entry e) {
+        String[] names = new String[Features.PALETTE.length + 1];
+        names[0] = t("من غير لون", "No color");
+        for (int i = 0; i < Features.PALETTE.length; i++) {
+            names[i + 1] = "● " + (Lang.isArabic(this)
+                    ? Features.PALETTE_AR[i] : Features.PALETTE_EN[i]);
+        }
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(t("لون الكارت", "Card color"))
+                .setItems(names, new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(
+                            android.content.DialogInterface d, int which) {
+                        Features.setCardColor(SettingsActivity.this, e.key(),
+                                which == 0 ? 0 : Features.PALETTE[which - 1]);
+                        PaymentServices.updateWidgets(SettingsActivity.this);
+                        Features.refreshOngoingNotification(SettingsActivity.this);
+                        build();
+                    }
+                })
+                .show();
+    }
+
+    private void moveCard(PaymentServices.Entry e, int delta) {
+        PaymentServices.Result result = PaymentServices.find(this);
+        java.util.List<PaymentServices.Entry> visible =
+                PaymentServices.visiblePayment(this, result);
+        int index = -1;
+        for (int i = 0; i < visible.size(); i++) {
+            if (visible.get(i).key().equals(e.key())) { index = i; break; }
+        }
+        int target = index + delta;
+        if (index < 0 || target < 0 || target >= visible.size()) return;
+        java.util.Collections.swap(visible, index, target);
+        java.util.List<String> keys = new java.util.ArrayList<>();
+        for (PaymentServices.Entry entry : visible) keys.add(entry.key());
+        Features.setCardOrder(this, keys);
+        PaymentServices.updateWidgets(this);
+        Features.refreshShortcuts(this);
+        build();
     }
 
     private void addSpace(LinearLayout parent, int dpValue) {

@@ -29,6 +29,8 @@ public final class Updates {
     private static final String KEY_ENABLED = "update_notifications";
     private static final String KEY_LAST_CHECK = "update_last_check";
     private static final String KEY_LAST_NOTIFIED = "update_last_notified";
+    private static final String KEY_LATEST = "update_latest_known";
+    private static final String KEY_LATEST_URL = "update_latest_url";
     private static final String API_URL =
             "https://api.github.com/repos/ammar-morad/TapSwitch/releases/latest";
     private static final long DAY_MS = 24L * 60 * 60 * 1000;
@@ -53,6 +55,20 @@ public final class Updates {
         }
     }
 
+    /** Latest version seen by any successful check, or null if never checked.
+     *  Lets the home screen show current/latest without touching the network. */
+    public static String latestKnown(Context c) {
+        String tag = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getString(KEY_LATEST, null);
+        return tag == null ? null : stripV(tag);
+    }
+
+    public static boolean updateAvailable(Context c) {
+        String latest = latestKnown(c);
+        return latest != null
+                && compareVersions(latest, currentVersion(c)) > 0;
+    }
+
     /** Automatic check on app open: at most once per 24h, silent on failure. */
     public static void maybeCheck(Activity activity) {
         if (!enabled(activity)) return;
@@ -62,7 +78,12 @@ public final class Updates {
         check(activity, false);
     }
 
-    public static void check(final Activity activity, final boolean manual) {
+    public static void check(Activity activity, boolean manual) {
+        check(activity, manual, null);
+    }
+
+    public static void check(final Activity activity, final boolean manual,
+                             final Runnable after) {
         new Thread(new Runnable() {
             @Override public void run() {
                 String[] release = fetchLatest();
@@ -70,7 +91,10 @@ public final class Updates {
                         PREFS, Context.MODE_PRIVATE);
                 if (release != null) {
                     prefs.edit().putLong(KEY_LAST_CHECK,
-                            System.currentTimeMillis()).apply();
+                            System.currentTimeMillis())
+                            .putString(KEY_LATEST, release[0])
+                            .putString(KEY_LATEST_URL, release[1])
+                            .apply();
                 }
                 final String tag = release == null ? null : release[0];
                 final String url = release == null ? null : release[1];
@@ -85,6 +109,7 @@ public final class Updates {
                                         "Could not check for updates, check your connection"),
                                         Toast.LENGTH_LONG).show();
                             }
+                            if (after != null) after.run();
                             return;
                         }
                         if (!newer) {
@@ -94,6 +119,7 @@ public final class Updates {
                                         "You are on the latest version (" + currentVersion(activity) + ")"),
                                         Toast.LENGTH_LONG).show();
                             }
+                            if (after != null) after.run();
                             return;
                         }
                         String lastNotified = prefs.getString(KEY_LAST_NOTIFIED, "");
@@ -105,6 +131,7 @@ public final class Updates {
                         if (manual || !alreadyNotified) {
                             showUpdateDialog(activity, tag, url);
                         }
+                        if (after != null) after.run();
                     }
                 });
             }

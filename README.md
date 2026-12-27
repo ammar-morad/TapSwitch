@@ -38,7 +38,9 @@ In Egypt, Google Wallet is not officially available and does not accept local ca
 
 ## Features
 
-- Grouped Settings: short category list (General, Cards & Default, Shortcuts, Automation, Notifications, Backup & History, About), each opening its own screen
+- Accordion Settings: short page that stays short as settings grow; sections (Cards, App lock, Shortcuts, Notifications, Automation, Backup & History, Updates, About) expand in place, one at a time, each saying what is inside
+- Language selector always visible at the top of Settings (Auto / عربي / English), so anyone can find it
+- Update button on the home screen beside the Settings gear, showing your version and the latest version; tap to check now
 - One-tap switching between bank Pay apps, with the current default clearly marked
 - Direct switching without the system "Default wallet app" screen:
   - with root, or
@@ -54,7 +56,7 @@ In Egypt, Google Wallet is not officially available and does not accept local ca
 - Launcher shortcuts: long-press the app icon to switch to a card
 - Optional ongoing notification with the current default and a next-card button
 - Reorder cards (long-press a card); order applies everywhere
-- Update notifications from GitHub releases (the app's only internet use; can be turned off)
+- Update notifications from GitHub releases (the app's only internet use; can be turned off), with an Updates section near the end of Settings
 - Small 1x1 widget: current card, tap to cycle to the next
 - NFC-off warning so you notice before the terminal does
 - Switch history (latest 50, local only) in Settings

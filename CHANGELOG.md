@@ -1,5 +1,21 @@
 # Changelog
 
+## v2.8.1
+
+### العربية
+
+- **إعادة تصميم الإعدادات من جديد**: صفحة قصيرة بأقسام بتتفتح وتتقفل في مكانها (أكورديون)، قسم واحد مفتوح في كل مرة، وكل قسم مكتوب تحته جواه إيه، فالصفحة بتفضل قصيرة مهما زادت الإعدادات ومفيش حاجة مستخبية. الترتيب: الكروت، القفل، الاختصارات، الإشعارات، الأتمتة، النسخ والسجل، التحديثات، عن TapSwitch.
+- **اللغة ظاهرة دايمًا**: اختيار اللغة في أول الإعدادات فوق كل الأقسام (Auto / عربي / English) زي الويب سايت، عشان اللي مش فاهم اللغة الحالية يلاقيه على طول.
+- **زرار تحديث في الشاشة الرئيسية**: جنب ترس الإعدادات، بيوري نسختك الحالية وأحدث نسخة (مش بس «في تحديث»)، وبيخضر لو في نسخة أحدث، والضغطة تتحقق دلوقتي. قسم التحديثات فضل موجود في الإعدادات قرب آخرها.
+- سطر «TapSwitch · By Ammar Morad · النسخة» بقى تحت خالص بره كل الأقسام.
+
+### English
+
+- **Settings redesigned again**: a short page with sections that expand and collapse in place (accordion), one section open at a time, each saying what is inside, so the page stays short as settings grow and nothing is hidden. Order: Cards, App lock, Shortcuts, Notifications, Automation, Backup & History, Updates, About.
+- **Language always visible**: the language selector sits at the top of Settings above all sections (Auto / عربي / English), like a website, so anyone can find it.
+- **Update button on the home screen**: beside the Settings gear, showing your current version and the latest version (not just "update available"), turning green when a newer version exists; tap to check now. The Updates section remains in Settings near the end.
+- The "TapSwitch · By Ammar Morad · version" line now sits at the very bottom, outside all sections.
+
 ## v2.7
 
 ### العربية
