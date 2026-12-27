@@ -6,6 +6,33 @@
 
 Switch your phone's NFC default payment card in one tap.
 
+> ## ⚠️ TapSwitch is not a Google Wallet replacement
+>
+> **TapSwitch does not add a card, does not store card data, and does not pay by itself.**
+>
+> Your card is added and activated inside its own bank app (CIB Pay, Telda, etc.), and the payment itself is made by that bank app. TapSwitch does exactly one thing: **it chooses which bank app is the NFC default**, instead of you digging through system settings every time.
+>
+> So if you have two cards from two different banks, each activated in its bank app, TapSwitch switches between them in one tap. And if you have no bank app with an activated card, TapSwitch cannot create one out of thin air.
+
+![TapSwitch screens](screenshots/screens.png)
+
+## How it works
+
+1. Add and activate your card inside its bank app first (that is the bank's step, not TapSwitch's).
+2. Open TapSwitch; it lists the payment apps already on your phone.
+3. Tap the one you want as default. Done: that is the one charged when you tap your phone on a payment terminal.
+
+## FAQ
+
+**Is TapSwitch a Google Wallet alternative?**
+No. Google Wallet stores the card itself and pays with it. TapSwitch stores no card and makes no payment; it is just a switch between the bank apps you already have.
+
+**Do I enter my card number into TapSwitch?**
+No, never. There is nowhere in the app to enter a card number, it asks for no banking data, and it does not connect to the internet.
+
+**I have two cards in the same bank app. How do I switch between them?**
+Use the "default card" setting inside that bank app. TapSwitch switches between different bank apps, not between cards inside one app.
+
 In Egypt, Google Wallet is not officially available and does not accept local cards, so every bank ships its own Pay app (CIB Pay, Telda, and others) and only one of them can be the phone's NFC default at a time. Changing it normally means digging through system settings. TapSwitch lists the payment services on your phone and switches the default directly.
 
 ## Features
