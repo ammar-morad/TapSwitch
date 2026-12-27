@@ -15,6 +15,8 @@ Switch your phone's NFC default payment card in one tap.
 > So if you have two cards from two different banks, each activated in its bank app, TapSwitch switches between them in one tap. And if you have no bank app with an activated card, TapSwitch cannot create one out of thin air.
 
 
+<p><img src="screenshots/main.jpg" width="300" alt="TapSwitch main screen"> <img src="screenshots/settings.jpg" width="300" alt="TapSwitch settings"></p>
+
 ## How it works
 
 1. Add and activate your card inside its bank app first (that is the bank's step, not TapSwitch's).
