@@ -54,9 +54,25 @@ In Egypt, Google Wallet is not officially available and does not accept local ca
 - Optional ongoing notification with the current default and a next-card button
 - Reorder cards (long-press a card); order applies everywhere
 - Update notifications from GitHub releases (the app's only internet use; can be turned off)
+- Small 1x1 widget: current card, tap to cycle to the next
+- NFC-off warning so you notice before the terminal does
+- Switch history (latest 50, local only) in Settings
+- Export/import all settings as one JSON file (lock password never exported)
+- Automation/Tasker broadcast command (off by default; see below)
+- Per-card color (long-press a card), shown on screen, widgets and confirmation
 - Arabic and English interface
 
 TapSwitch never touches bank apps, card data, or payment credentials. It only changes which already-registered payment service Android treats as the NFC default. Selection is per bank app: if one app holds several cards, its own default-card setting still decides which card is charged.
+
+## Automation / Tasker
+
+Off by default (Settings -> Automation & Tasker), because any app can send this broadcast. When enabled, send:
+
+- Action: `com.ammar.nfcpayswitcher.SWITCH`
+- Target: Broadcast Receiver
+- Extras: `card:CIB` (card name as shown, bank app label, or package) **or** `next:true`
+
+In Tasker: Action -> System -> Send Intent, fill the action, set Target to Broadcast Receiver, and add the extra. Direct switching must work (root or the granted permission below); the result arrives as a notification.
 
 ## Direct switching without root
 

@@ -16,6 +16,7 @@ import android.widget.TextView;
 public class FeedbackActivity extends Activity {
 
     public static final String EXTRA_NAME = "name";
+    public static final String EXTRA_COLOR = "color";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -33,7 +34,15 @@ public class FeedbackActivity extends Activity {
         int pad = Ui.dp(this, 30);
         card.setPadding(pad, Ui.dp(this, 28), pad, Ui.dp(this, 28));
 
-        TextView check = Ui.text(this, "✓", 44, true, Ui.GREEN);
+        int accent = getIntent().getIntExtra(EXTRA_COLOR, 0);
+        if (accent != 0) {
+            View bar = new View(this);
+            bar.setBackgroundColor(accent);
+            card.addView(bar, new LinearLayout.LayoutParams(
+                    Ui.dp(this, 72), Ui.dp(this, 7)));
+        }
+        TextView check = Ui.text(this, "✓", 44, true,
+                accent != 0 ? accent : Ui.GREEN);
         check.setGravity(Gravity.CENTER);
         card.addView(check);
 

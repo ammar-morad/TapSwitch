@@ -18,7 +18,7 @@ public class NextCardReceiver extends BroadcastReceiver {
                 boolean ok = Lang.directSwitch(context)
                         && PaymentServices.tryDirectSwitch(context, next.component);
                 if (ok) {
-                    Features.onSwitched(context, next.component);
+                    Features.onSwitched(context, next.component, "notification");
                     final String name = PaymentServices.displayName(context, next);
                     new android.os.Handler(android.os.Looper.getMainLooper()).post(
                             new Runnable() {

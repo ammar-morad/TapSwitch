@@ -77,7 +77,7 @@ public class TapTileService extends TileService {
                 new Handler(Looper.getMainLooper()).post(new Runnable() {
                     @Override public void run() {
                         if (ok) {
-                            Features.onSwitched(TapTileService.this, next.component);
+                            Features.onSwitched(TapTileService.this, next.component, "tile");
                             String name = PaymentServices.displayName(
                                     TapTileService.this, next);
                             onStartListening();
@@ -85,6 +85,9 @@ public class TapTileService extends TileService {
                             Intent feedback = new Intent(TapTileService.this,
                                     FeedbackActivity.class);
                             feedback.putExtra(FeedbackActivity.EXTRA_NAME, name);
+                            feedback.putExtra(FeedbackActivity.EXTRA_COLOR,
+                                    Features.cardColor(TapTileService.this,
+                                            next.key()));
                             feedback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                             open(feedback);
                         } else {

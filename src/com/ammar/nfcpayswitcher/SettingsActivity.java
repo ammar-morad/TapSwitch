@@ -201,6 +201,69 @@ public class SettingsActivity extends Activity {
         });
         sheet.addView(checkBtn);
 
+
+        // ---- Switch history ----
+        addSpace(sheet, 26);
+        sheet.addView(Ui.sectionHeader(this, R.drawable.ic_layers,
+                t("سجل التبديلات", "Switch history"),
+                t("آخر تبديلاتك بالوقت، محفوظة على موبايلك بس.",
+                  "Your latest switches with times, stored only on your phone."),
+                -1, null));
+        addSpace(sheet, 12);
+        sheet.addView(actionButton(t("عرض السجل", "View history"),
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) { historyDialog(); }
+                }));
+
+        // ---- Backup export/import ----
+        addSpace(sheet, 26);
+        sheet.addView(Ui.sectionHeader(this, R.drawable.ic_info,
+                t("نسخة احتياطية للإعدادات", "Settings backup"),
+                t("ملف واحد فيه أسماء الكروت والترتيب والألوان والإعدادات. باسورد القفل مش بيتصدّر.",
+                  "One file with card names, order, colors and settings. The lock password is never exported."),
+                -1, null));
+        addSpace(sheet, 12);
+        LinearLayout backupRow = new LinearLayout(this);
+        backupRow.setOrientation(LinearLayout.HORIZONTAL);
+        TextView exportBtn = actionButton(t("تصدير", "Export"),
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) { exportBackup(); }
+                });
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        blp.setMarginEnd(Ui.dp(this, 10));
+        backupRow.addView(exportBtn, blp);
+        backupRow.addView(actionButton(t("استيراد", "Import"),
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) { importBackup(); }
+                }), new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        sheet.addView(backupRow);
+
+        // ---- Automation / Tasker ----
+        addSpace(sheet, 26);
+        sheet.addView(Ui.sectionHeader(this, R.drawable.ic_nfc,
+                t("الأتمتة وTasker", "Automation & Tasker"),
+                t("مقفولة افتراضيًا لأن أي برنامج يقدر يبعت أمر التبديل. فعّلها بس لو هتستخدمها.",
+                  "Off by default because any app can send the switch command. Enable only if you use it."),
+                -1, null));
+        addSpace(sheet, 12);
+        sheet.addView(toggleCard(
+                t("السماح بأوامر الأتمتة", "Allow automation commands"),
+                t("Tasker أو غيره يبدّل الكارت بأمر Broadcast.",
+                  "Tasker or similar can switch the card with a broadcast intent."),
+                Features.automationEnabled(this),
+                new CompoundButton.OnCheckedChangeListener() {
+                    @Override public void onCheckedChanged(CompoundButton b, boolean checked) {
+                        Features.setAutomationEnabled(SettingsActivity.this, checked);
+                    }
+                }));
+        addSpace(sheet, 10);
+        sheet.addView(actionButton(t("شرح إعداد Tasker", "Tasker setup help"),
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) { automationHelp(); }
+                }));
+
         // ---- About / explainer ----
         addSpace(sheet, 26);
         sheet.addView(Ui.sectionHeader(this, R.drawable.ic_info,
@@ -220,7 +283,7 @@ public class SettingsActivity extends Activity {
         });
         sheet.addView(aboutBtn);
 
-        TextView credit = Ui.text(this, "TapSwitch · By Ammar Morad · v2.5.1",
+        TextView credit = Ui.text(this, "TapSwitch · By Ammar Morad · v2.6",
                 12, false, Ui.MUTED);
         credit.setGravity(Gravity.CENTER);
         credit.setPadding(0, Ui.dp(this, 22), 0, 0);
@@ -820,6 +883,163 @@ public class SettingsActivity extends Activity {
             container.addView(row);
         }
         return container;
+    }
+
+
+    private TextView actionButton(String label, View.OnClickListener listener) {
+        TextView btn = Ui.text(this, label, 15, true, Ui.BLUE);
+        btn.setGravity(Gravity.CENTER);
+        btn.setIncludeFontPadding(false);
+        btn.setBackground(Ui.rounded(this, Color.rgb(226, 236, 250), 14, 0, 0));
+        btn.setPadding(0, Ui.dp(this, 14), 0, Ui.dp(this, 14));
+        btn.setOnClickListener(listener);
+        return btn;
+    }
+
+    private void historyDialog() {
+        java.util.List<String> lines = Features.historyLines(this);
+        if (lines.isEmpty()) {
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle(t("سجل التبديلات", "Switch history"))
+                    .setMessage(t("لسه مفيش تبديلات متسجلة.",
+                            "No switches recorded yet."))
+                    .setPositiveButton(t("تمام", "OK"), null)
+                    .show();
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        java.text.SimpleDateFormat fmt = new java.text.SimpleDateFormat(
+                "dd/MM HH:mm", java.util.Locale.getDefault());
+        for (String line : lines) {
+            String[] parts = line.split("\t");
+            if (parts.length < 3) continue;
+            long when;
+            try { when = Long.parseLong(parts[0]); } catch (Exception ex) { continue; }
+            if (sb.length() > 0) sb.append("\n");
+            sb.append(fmt.format(new java.util.Date(when)))
+                    .append("  ·  ").append(parts[1])
+                    .append("  (").append(Features.sourceLabel(this, parts[2]))
+                    .append(")");
+        }
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(t("سجل التبديلات", "Switch history"))
+                .setMessage(sb.toString())
+                .setPositiveButton(t("تمام", "OK"), null)
+                .setNegativeButton(t("مسح السجل", "Clear history"),
+                        new android.content.DialogInterface.OnClickListener() {
+                            @Override public void onClick(
+                                    android.content.DialogInterface d, int w) {
+                                Features.clearHistory(SettingsActivity.this);
+                                Toast.makeText(SettingsActivity.this,
+                                        t("السجل اتمسح", "History cleared"),
+                                        Toast.LENGTH_SHORT).show();
+                            }
+                        })
+                .show();
+    }
+
+    private static final int REQ_EXPORT = 201;
+    private static final int REQ_IMPORT = 202;
+
+    private void exportBackup() {
+        android.content.Intent intent = new android.content.Intent(
+                android.content.Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(android.content.Intent.CATEGORY_OPENABLE);
+        intent.setType("application/json");
+        intent.putExtra(android.content.Intent.EXTRA_TITLE,
+                "tapswitch-backup.json");
+        try {
+            startActivityForResult(intent, REQ_EXPORT);
+        } catch (Exception ex) {
+            Toast.makeText(this, t("مش قادر أفتح اختيار الملف",
+                    "Could not open the file picker"), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void importBackup() {
+        android.content.Intent intent = new android.content.Intent(
+                android.content.Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(android.content.Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        try {
+            startActivityForResult(intent, REQ_IMPORT);
+        } catch (Exception ex) {
+            Toast.makeText(this, t("مش قادر أفتح اختيار الملف",
+                    "Could not open the file picker"), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode,
+                                    android.content.Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        android.net.Uri uri = data.getData();
+        try {
+            if (requestCode == REQ_EXPORT) {
+                java.io.OutputStream out = getContentResolver().openOutputStream(uri);
+                out.write(Backup.exportJson(this).getBytes("UTF-8"));
+                out.close();
+                Toast.makeText(this, t("الإعدادات اتصدّرت", "Settings exported"),
+                        Toast.LENGTH_SHORT).show();
+            } else if (requestCode == REQ_IMPORT) {
+                java.io.InputStream in = getContentResolver().openInputStream(uri);
+                java.io.ByteArrayOutputStream buffer =
+                        new java.io.ByteArrayOutputStream();
+                byte[] chunk = new byte[4096];
+                int read;
+                while ((read = in.read(chunk)) > 0) buffer.write(chunk, 0, read);
+                in.close();
+                Backup.importJson(this, buffer.toString("UTF-8"));
+                Toast.makeText(this, t("الإعدادات اتستوردت", "Settings imported"),
+                        Toast.LENGTH_SHORT).show();
+                build();
+            }
+        } catch (Exception ex) {
+            Toast.makeText(this, t("الملف ده مش نسخة TapSwitch سليمة",
+                    "That file is not a valid TapSwitch backup"),
+                    Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void automationHelp() {
+        final String action = AutomationReceiver.ACTION_SWITCH;
+        String body = t(
+                "في Tasker: Action ← System ← Send Intent.\n\n"
+                + "Action: " + action + "\n"
+                + "Target: Broadcast Receiver\n\n"
+                + "واختار واحد من دول في الـ Extras:\n"
+                + "card:CIB   (اسم الكارت زي ما هو ظاهر، أو اسم تطبيق البنك، أو الباكدج)\n"
+                + "next:true   (الكارت اللي بعده)\n\n"
+                + "لازم التبديل المباشر يكون شغال (روت أو صلاحية ممنوحة)، والأتمتة مفعّلة من هنا. أي برنامج يقدر يبعت الأمر ده، فسيبها مقفولة لو مش بتستخدمها.",
+                "In Tasker: Action -> System -> Send Intent.\n\n"
+                + "Action: " + action + "\n"
+                + "Target: Broadcast Receiver\n\n"
+                + "Add one of these Extras:\n"
+                + "card:CIB   (card name as shown, bank app label, or package)\n"
+                + "next:true   (next card)\n\n"
+                + "Direct switching must work (root or granted permission) and automation must be enabled here. Any app can send this command, so leave it off if you do not use it.");
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(t("إعداد Tasker", "Tasker setup"))
+                .setMessage(body)
+                .setPositiveButton(t("نسخ الـ Action", "Copy action"),
+                        new android.content.DialogInterface.OnClickListener() {
+                            @Override public void onClick(
+                                    android.content.DialogInterface d, int w) {
+                                android.content.ClipboardManager cm =
+                                        (android.content.ClipboardManager)
+                                                getSystemService(CLIPBOARD_SERVICE);
+                                if (cm != null) {
+                                    cm.setPrimaryClip(android.content.ClipData
+                                            .newPlainText("TapSwitch", action));
+                                }
+                                Toast.makeText(SettingsActivity.this,
+                                        t("اتنسخ", "Copied"),
+                                        Toast.LENGTH_SHORT).show();
+                            }
+                        })
+                .setNegativeButton(t("تمام", "OK"), null)
+                .show();
     }
 
     private void requestTile() {

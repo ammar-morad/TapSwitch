@@ -371,10 +371,15 @@ public final class PaymentServices {
 
     public static void updateWidgets(Context context) {
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
-        int[] ids = manager.getAppWidgetIds(
-                new ComponentName(context, PayWidgetProvider.class));
+        updateWidgetProvider(context, manager, PayWidgetProvider.class);
+        updateWidgetProvider(context, manager, CycleWidgetProvider.class);
+    }
+
+    private static void updateWidgetProvider(Context context,
+            AppWidgetManager manager, Class<?> provider) {
+        int[] ids = manager.getAppWidgetIds(new ComponentName(context, provider));
         if (ids == null || ids.length == 0) return;
-        Intent intent = new Intent(context, PayWidgetProvider.class);
+        Intent intent = new Intent(context, provider);
         intent.setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE);
         intent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids);
         context.sendBroadcast(intent);

@@ -1,5 +1,25 @@
 # Changelog
 
+## v2.6
+
+### العربية
+
+- **Widget صغير 1×1**: بيوري الكارت الافتراضي الحالي، والضغطة عليه بتبدّل للكارت اللي بعده مع نفس الكارت الكبير بتاع التأكيد.
+- **تنبيه لو NFC مقفول**: «NFC مقفول، الدفع مش هيشتغل» مع زرار لإعدادات NFC، مرة واحدة في الجلسة.
+- **سجل التبديلات**: آخر 50 تبديلة بالوقت والمصدر (برنامج/Widget/مركز تحكم/اختصار/إشعار/رجوع تلقائي/أتمتة) في الإعدادات، محفوظ على موبايلك بس، مع زرار مسح.
+- **تصدير واستيراد الإعدادات**: ملف JSON واحد فيه أسماء الكروت والظهور والترتيب والألوان والكارت الأساسي والمدة واللغة والمفاتيح. باسورد القفل مش بيتصدّر أبدًا.
+- **الأتمتة وTasker**: أمر Broadcast يبدّل الكارت (`com.ammar.nfcpayswitcher.SWITCH` مع `card:<الاسم>` أو `next:true`). مقفولة افتراضيًا لأن أي برنامج يقدر يبعت الأمر؛ فعّلها من الإعدادات لو هتستخدمها، وفيه شرح إعداد Tasker هناك وفي الـ README.
+- **لون لكل كارت**: ضغطة طويلة على الكارت ← لون الكارت (8 ألوان أو من غير لون)، بيظهر كنقطة في الشاشة والـ Widgets وكارت التأكيد والإشعار الثابت.
+
+### English
+
+- **Small 1x1 widget**: shows the current default card; tapping it cycles to the next card with the same large confirmation card.
+- **NFC-off warning**: "NFC is off, payment will not work" with a button to NFC settings, once per session.
+- **Switch history**: latest 50 switches with time and source (app/widget/tile/shortcut/notification/auto-revert/automation) in Settings, stored only on your phone, with a clear button.
+- **Export/import settings**: one JSON file with card names, visibility, order, colors, primary card and duration, language and toggles. The lock password is never exported.
+- **Automation & Tasker**: a broadcast command switches the card (`com.ammar.nfcpayswitcher.SWITCH` with `card:<name>` or `next:true`). Off by default because any app can send it; enable it in Settings if you use it, with Tasker setup help there and in the README.
+- **Per-card color**: long-press a card -> Card color (8 colors or none); shown as a dot on the main screen and widgets, on the confirmation card, and tinting the ongoing notification.
+
 ## v2.5.1
 
 ### العربية

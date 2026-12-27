@@ -86,9 +86,12 @@ public class MainActivity extends Activity {
             if (!Features.explainerSeen(this) && !explainerShowing) {
                 explainerShowing = true;
                 Features.showExplainer(this);
-            } else if (!updateChecked) {
-                updateChecked = true;
-                Updates.maybeCheck(this);
+            } else {
+                Features.maybeWarnNfcOff(this);
+                if (!updateChecked) {
+                    updateChecked = true;
+                    Updates.maybeCheck(this);
+                }
             }
         }
     }
@@ -199,7 +202,7 @@ public class MainActivity extends Activity {
         root.removeAllViews();
         bottomBar.removeAllViews();
         Ui.applyDirection(this, bottomBar);
-        TextView version = Ui.text(this, "By Ammar Morad · v2.5.1", 12, false, Ui.MUTED);
+        TextView version = Ui.text(this, "By Ammar Morad · v2.6", 12, false, Ui.MUTED);
         version.setGravity(Gravity.CENTER);
         version.setPadding(0, 0, 0, Ui.dp(this, 6));
         bottomBar.addView(version);
@@ -218,10 +221,24 @@ public class MainActivity extends Activity {
             return;
         }
         if (!adapter.isEnabled()) {
-            LinearLayout warn = infoCard(t("NFC مقفول دلوقتي", "NFC is off right now"),
+            LinearLayout warn = infoCard(t("NFC مقفول، الدفع مش هيشتغل",
+                            "NFC is off, payment will not work"),
                     t("شغّل NFC قبل الدفع. تقدر تبدل الكارت الافتراضي وهو مقفول عادي.",
                             "Turn NFC on before paying. You can still switch the default card while it is off."));
             sheet.addView(warn);
+            addSpace(sheet, 10);
+            LinearLayout nfcBtn = buttonContainer(Ui.BLUE,
+                    t("إعدادات NFC", "NFC settings"), 15, Color.WHITE);
+            nfcBtn.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    try {
+                        startActivity(new Intent(
+                                android.provider.Settings.ACTION_NFC_SETTINGS));
+                    } catch (Exception ignored) {}
+                }
+            });
+            sheet.addView(nfcBtn, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 56)));
             addSpace(sheet, 14);
         } else {
             sheet.addView(infoCard(t("اختر الكارت الافتراضي", "Select Default Card"),
@@ -348,6 +365,12 @@ public class MainActivity extends Activity {
         row.addView(texts, new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
+        int cardColor = Features.cardColor(this, e.key());
+        if (cardColor != 0) {
+            TextView dot = Ui.text(this, "●", 16, true, cardColor);
+            row.addView(dot);
+            addHSpace(row, 10);
+        }
         if (e.isDefault) {
             row.addView(Ui.pill(this, "✓ " + t("الافتراضي", "Default"),
                     Ui.GREEN, Color.WHITE));
@@ -380,6 +403,7 @@ public class MainActivity extends Activity {
     private void cardMenu(final PaymentServices.Entry e) {
         final String[] items = {
                 t("تسمية الكارت", "Rename card"),
+                t("لون الكارت", "Card color"),
                 t("تحريك لفوق", "Move up"),
                 t("تحريك لتحت", "Move down")};
         new android.app.AlertDialog.Builder(this)
@@ -391,9 +415,33 @@ public class MainActivity extends Activity {
                             Ui.renameDialog(MainActivity.this, e, new Runnable() {
                                 @Override public void run() { refresh(); }
                             });
+                        } else if (which == 1) {
+                            colorDialog(e);
                         } else {
-                            moveCard(e, which == 1 ? -1 : 1);
+                            moveCard(e, which == 2 ? -1 : 1);
                         }
+                    }
+                })
+                .show();
+    }
+
+    private void colorDialog(final PaymentServices.Entry e) {
+        String[] names = new String[Features.PALETTE.length + 1];
+        names[0] = t("من غير لون", "No color");
+        for (int i = 0; i < Features.PALETTE.length; i++) {
+            names[i + 1] = "● " + (Lang.isArabic(this)
+                    ? Features.PALETTE_AR[i] : Features.PALETTE_EN[i]);
+        }
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(t("لون الكارت", "Card color"))
+                .setItems(names, new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(
+                            android.content.DialogInterface d, int which) {
+                        Features.setCardColor(MainActivity.this, e.key(),
+                                which == 0 ? 0 : Features.PALETTE[which - 1]);
+                        PaymentServices.updateWidgets(MainActivity.this);
+                        Features.refreshOngoingNotification(MainActivity.this);
+                        refresh();
                     }
                 })
                 .show();

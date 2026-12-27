@@ -46,6 +46,7 @@ public final class Features {
     public static final int NOTIF_ONGOING = 1001;
     public static final int NOTIF_REVERT = 1002;
     public static final int NOTIF_UPDATE = 1003;
+    public static final int NOTIF_AUTOMATION = 1004;
 
     private Features() {}
 
@@ -134,9 +135,159 @@ public final class Features {
         });
     }
 
+    // ---- Automation toggle (default OFF: any app can send the broadcast) ----
+
+    public static boolean automationEnabled(Context c) {
+        return prefs(c).getBoolean("automation_enabled", false);
+    }
+
+    public static void setAutomationEnabled(Context c, boolean value) {
+        prefs(c).edit().putBoolean("automation_enabled", value).apply();
+    }
+
+    // ---- Per-card colors ----
+
+    public static final int[] PALETTE = {
+            0xFFD32F2F, 0xFFF57C00, 0xFFFBC02D, 0xFF388E3C,
+            0xFF00897B, 0xFF1976D2, 0xFF7B1FA2, 0xFFC2185B};
+    public static final String[] PALETTE_AR = {
+            "أحمر", "برتقالي", "أصفر", "أخضر", "فيروزي", "أزرق", "بنفسجي", "وردي"};
+    public static final String[] PALETTE_EN = {
+            "Red", "Orange", "Yellow", "Green", "Teal", "Blue", "Purple", "Pink"};
+
+    public static int cardColor(Context c, String key) {
+        String stored = prefs(c).getString("card_colors", "");
+        if (stored == null) return 0;
+        for (String line : stored.split("\n")) {
+            int eq = line.lastIndexOf('=');
+            if (eq > 0 && line.substring(0, eq).equals(key)) {
+                try { return Integer.parseInt(line.substring(eq + 1)); }
+                catch (Exception ex) { return 0; }
+            }
+        }
+        return 0;
+    }
+
+    public static void setCardColor(Context c, String key, int color) {
+        java.util.Map<String, Integer> map = new java.util.LinkedHashMap<>();
+        String stored = prefs(c).getString("card_colors", "");
+        if (stored != null) {
+            for (String line : stored.split("\n")) {
+                int eq = line.lastIndexOf('=');
+                if (eq > 0) {
+                    try {
+                        map.put(line.substring(0, eq),
+                                Integer.parseInt(line.substring(eq + 1)));
+                    } catch (Exception ignored) {}
+                }
+            }
+        }
+        if (color == 0) map.remove(key); else map.put(key, color);
+        StringBuilder sb = new StringBuilder();
+        for (java.util.Map.Entry<String, Integer> e : map.entrySet()) {
+            if (sb.length() > 0) sb.append('\n');
+            sb.append(e.getKey()).append('=').append(e.getValue());
+        }
+        prefs(c).edit().putString("card_colors", sb.toString()).apply();
+    }
+
+    // ---- Switch history (local only, latest 50) ----
+
+    public static void logHistory(Context c, String cardName, String source) {
+        String entry = System.currentTimeMillis() + "\t"
+                + cardName.replace("\t", " ").replace("\n", " ")
+                + "\t" + source;
+        java.util.List<String> lines = historyLines(c);
+        lines.add(0, entry);
+        while (lines.size() > 50) lines.remove(lines.size() - 1);
+        StringBuilder sb = new StringBuilder();
+        for (String line : lines) {
+            if (sb.length() > 0) sb.append('\n');
+            sb.append(line);
+        }
+        prefs(c).edit().putString("switch_history", sb.toString()).apply();
+    }
+
+    public static java.util.List<String> historyLines(Context c) {
+        java.util.List<String> lines = new ArrayList<>();
+        String stored = prefs(c).getString("switch_history", "");
+        if (stored != null && stored.length() > 0) {
+            for (String line : stored.split("\n")) {
+                if (line.length() > 0) lines.add(line);
+            }
+        }
+        return lines;
+    }
+
+    public static void clearHistory(Context c) {
+        prefs(c).edit().remove("switch_history").apply();
+    }
+
+    public static String sourceLabel(Context c, String source) {
+        if ("widget".equals(source)) return Lang.t(c, "الـ Widget", "widget");
+        if ("tile".equals(source)) return Lang.t(c, "مركز التحكم", "control center");
+        if ("shortcut".equals(source)) return Lang.t(c, "اختصار", "shortcut");
+        if ("notification".equals(source)) return Lang.t(c, "الإشعار", "notification");
+        if ("auto-revert".equals(source)) return Lang.t(c, "الرجوع التلقائي", "auto-revert");
+        if ("automation".equals(source)) return Lang.t(c, "الأتمتة", "automation");
+        return Lang.t(c, "البرنامج", "app");
+    }
+
+    // ---- NFC-off warning (once per process/session) ----
+
+    private static boolean nfcWarnedThisSession = false;
+
+    public static boolean nfcOff(Context c) {
+        try {
+            android.nfc.NfcAdapter adapter =
+                    android.nfc.NfcAdapter.getDefaultAdapter(c);
+            return adapter == null || !adapter.isEnabled();
+        } catch (Exception ex) {
+            return false;
+        }
+    }
+
+    public static void maybeWarnNfcOff(final Activity activity) {
+        if (nfcWarnedThisSession || !nfcOff(activity)) return;
+        nfcWarnedThisSession = true;
+        new AlertDialog.Builder(activity)
+                .setTitle(Lang.t(activity, "NFC مقفول", "NFC is off"))
+                .setMessage(Lang.t(activity,
+                        "NFC مقفول، الدفع مش هيشتغل. شغّله قبل ما تقرّب الموبايل من ماكينة الدفع.",
+                        "NFC is off, payment will not work. Turn it on before tapping your phone on a payment terminal."))
+                .setPositiveButton(Lang.t(activity, "إعدادات NFC", "NFC settings"),
+                        new android.content.DialogInterface.OnClickListener() {
+                            @Override public void onClick(
+                                    android.content.DialogInterface d, int w) {
+                                try {
+                                    activity.startActivity(new Intent(
+                                            android.provider.Settings.ACTION_NFC_SETTINGS));
+                                } catch (Exception ignored) {}
+                            }
+                        })
+                .setNegativeButton(Lang.t(activity, "تمام", "OK"), null)
+                .show();
+    }
+
     // ---- Central post-switch hook ----
 
     public static void onSwitched(Context context, ComponentName component) {
+        onSwitched(context, component, "app");
+    }
+
+    public static void onSwitched(Context context, ComponentName component,
+                                  String source) {
+        try {
+            PaymentServices.Result result = PaymentServices.find(context);
+            for (PaymentServices.Entry e : result.payment) {
+                if (e.component.equals(component)) {
+                    logHistory(context,
+                            PaymentServices.displayName(context, e), source);
+                    break;
+                }
+            }
+        } catch (Exception ignored) {
+        }
         PaymentServices.updateWidgets(context);
         requestTileUpdate(context);
         refreshOngoingNotification(context);
@@ -270,8 +421,13 @@ public final class Features {
         Intent next = new Intent(context, NextCardReceiver.class);
         PendingIntent nextPi = PendingIntent.getBroadcast(context, 62, next,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        Notification notification = new Notification.Builder(context, "status")
-                .setSmallIcon(R.drawable.ic_tile)
+        Notification.Builder builder = new Notification.Builder(context, "status")
+                .setSmallIcon(R.drawable.ic_tile);
+        if (current != null) {
+            int color = cardColor(context, current.key());
+            if (color != 0) builder.setColor(color);
+        }
+        Notification notification = builder
                 .setContentTitle("TapSwitch")
                 .setContentText(Lang.t(context,
                         "الافتراضي: " + name, "Default: " + name))
@@ -330,6 +486,7 @@ public final class Features {
                 intent.putExtra(SwitchActivity.EXTRA_PACKAGE, e.component.getPackageName());
                 intent.putExtra(SwitchActivity.EXTRA_CLASS, e.component.getClassName());
                 intent.putExtra(SwitchActivity.EXTRA_NAME, name);
+                intent.putExtra(SwitchActivity.EXTRA_SOURCE, "shortcut");
                 ShortcutInfo.Builder builder = new ShortcutInfo.Builder(
                         context, "card_" + e.key().hashCode())
                         .setShortLabel(truncate(name, 25))

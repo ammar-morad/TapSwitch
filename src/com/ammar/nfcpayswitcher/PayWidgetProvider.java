@@ -58,6 +58,11 @@ public class PayWidgetProvider extends AppWidgetProvider {
                 item.setInt(R.id.widget_item_root, "setBackgroundResource",
                         R.drawable.widget_item_selected_bg);
             }
+            int color = Features.cardColor(context, e.key());
+            if (color != 0) {
+                item.setTextColor(R.id.widget_item_dot, color);
+                item.setViewVisibility(R.id.widget_item_dot, View.VISIBLE);
+            }
             item.setTextViewText(R.id.widget_item_badge,
                     Lang.t(context, "الافتراضي", "Default"));
             item.setViewVisibility(R.id.widget_item_badge,
@@ -72,6 +77,7 @@ public class PayWidgetProvider extends AppWidgetProvider {
             intent.putExtra(SwitchActivity.EXTRA_PACKAGE, e.component.getPackageName());
             intent.putExtra(SwitchActivity.EXTRA_CLASS, e.component.getClassName());
             intent.putExtra(SwitchActivity.EXTRA_NAME, name);
+            intent.putExtra(SwitchActivity.EXTRA_SOURCE, "widget");
             intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
             PendingIntent pending = PendingIntent.getActivity(
                     context, e.key().hashCode(), intent,

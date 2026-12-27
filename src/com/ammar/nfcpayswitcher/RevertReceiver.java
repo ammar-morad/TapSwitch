@@ -23,7 +23,7 @@ public class RevertReceiver extends BroadcastReceiver {
                 boolean ok = Lang.directSwitch(context)
                         && PaymentServices.tryDirectSwitch(context, target);
                 if (ok) {
-                    Features.onSwitched(context, target);
+                    Features.onSwitched(context, target, "auto-revert");
                 } else {
                     String name = target.getPackageName();
                     PaymentServices.Result result = PaymentServices.find(context);
