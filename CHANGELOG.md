@@ -1,5 +1,17 @@
 # Changelog
 
+## v2.7
+
+### العربية
+
+- **إعادة تصميم شاشة الإعدادات**: بقت قائمة مجموعات قصيرة بتتفتح كل مجموعة في شاشة لوحدها: عام، الكروت والافتراضي، الاختصارات، الأتمتة، الإشعارات، النسخ والسجل، عن TapSwitch. كل الإعدادات زي ما هي، بس الوصول ليها أسرع والشاشة الرئيسية للإعدادات بتكفي من غير سكرول.
+- شاشة الإعدادات الرئيسية بتوري الكارت الافتراضي الحالي تحت مجموعة الكروت.
+
+### English
+
+- **Settings redesigned**: now a short grouped list, each group opening its own screen: General, Cards & Default, Shortcuts, Automation, Notifications, Backup & History, About. Every setting is unchanged, just faster to reach, and the Settings home fits without scrolling.
+- The Settings home shows the current default card under the Cards group.
+
 ## v2.6
 
 ### العربية

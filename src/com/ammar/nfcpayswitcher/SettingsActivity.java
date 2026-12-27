@@ -40,14 +40,174 @@ public class SettingsActivity extends Activity {
         build();
     }
 
+    private int page = 0; // 0 home, 1..7 categories
+
+    private String[] pageTitles() {
+        return new String[]{
+                t("الإعدادات", "Settings"),
+                t("عام", "General"),
+                t("الكروت والافتراضي", "Cards & Default"),
+                t("الاختصارات", "Shortcuts"),
+                t("الأتمتة", "Automation"),
+                t("الإشعارات", "Notifications"),
+                t("النسخ والسجل", "Backup & History"),
+                t("عن TapSwitch", "About TapSwitch")};
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (page != 0) {
+            page = 0;
+            build();
+        } else {
+            super.onBackPressed();
+        }
+    }
+
     private void build() {
         Ui.applyDirection(this, root);
         root.removeAllViews();
         root.addView(buildHeader());
-
         LinearLayout sheet = Ui.sheet(this, Color.WHITE);
         root.addView(sheet);
+        if (page == 0) {
+            buildHome(sheet);
+            return;
+        }
+        switch (page) {
+            case 1: buildGeneral(sheet); break;
+            case 2: buildCards(sheet); break;
+            case 3: buildShortcuts(sheet); break;
+            case 4: buildAutomation(sheet); break;
+            case 5: buildNotifications(sheet); break;
+            case 6: buildBackupHistory(sheet); break;
+            default: buildAbout(sheet); break;
+        }
+    }
 
+    private void buildHome(LinearLayout sheet) {
+        int[] icons = {R.drawable.ic_gear, R.drawable.ic_card, R.drawable.ic_grid,
+                R.drawable.ic_nfc, R.drawable.ic_info, R.drawable.ic_layers,
+                R.drawable.ic_info};
+        String[] subs = {
+                t("اللغة وقفل البرنامج", "Language and app lock"),
+                t("الكروت الظاهرة والأساسي وطريقة التغيير", "Visible cards, primary and switching"),
+                t("مركز التحكم والزرار العائم واختصارات اللانشر", "Control center, floating button, launcher"),
+                t("أوامر Tasker والأتمتة", "Tasker and automation commands"),
+                t("الإشعار الثابت وإشعارات التحديث", "Ongoing card status and update alerts"),
+                t("تصدير واستيراد الإعدادات وسجل التبديلات", "Export/import settings and switch history"),
+                t("النسخة 2.7 · By Ammar Morad", "Version 2.7 · By Ammar Morad")};
+        String[] titles = pageTitles();
+        for (int i = 1; i <= 7; i++) {
+            if (i > 1) addSpace(sheet, 9);
+            sheet.addView(categoryRow(icons[i - 1], titles[i], subs[i - 1], i));
+            if (i == 2) {
+                View mini = currentDefaultMini();
+                if (mini != null) {
+                    addSpace(sheet, 6);
+                    sheet.addView(mini);
+                }
+            }
+        }
+    }
+
+    private View categoryRow(int icon, String title, String subtitle, final int target) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setBackground(Ui.rounded(this, Color.WHITE, 18, Ui.BORDER, 1));
+        row.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 14), 0);
+        row.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 66)));
+        // Blue circle icon
+        android.widget.FrameLayout circle = new android.widget.FrameLayout(this);
+        android.graphics.drawable.GradientDrawable bg =
+                new android.graphics.drawable.GradientDrawable();
+        bg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        bg.setColor(Ui.BLUE);
+        circle.setBackground(bg);
+        circle.setLayoutParams(new LinearLayout.LayoutParams(
+                Ui.dp(this, 46), Ui.dp(this, 46)));
+        ImageView iv = new ImageView(this);
+        iv.setImageResource(icon);
+        iv.setColorFilter(Color.WHITE);
+        circle.addView(iv, new android.widget.FrameLayout.LayoutParams(
+                Ui.dp(this, 25), Ui.dp(this, 25), Gravity.CENTER));
+        row.addView(circle);
+        LinearLayout texts = new LinearLayout(this);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        texts.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 8), 0);
+        TextView titleView = Ui.text(this, title, 17, true, Ui.INK);
+        titleView.setSingleLine(true);
+        titleView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        texts.addView(titleView);
+        TextView sub = Ui.text(this, subtitle, 13, false, Ui.MUTED);
+        sub.setSingleLine(true);
+        sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        sub.setPadding(0, Ui.dp(this, 2), 0, 0);
+        texts.addView(sub);
+        row.addView(texts, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView chevron = Ui.text(this, Lang.isArabic(this) ? "‹" : "›",
+                24, true, Ui.MUTED);
+        chevron.setGravity(Gravity.CENTER);
+        chevron.setTextDirection(View.TEXT_DIRECTION_LTR);
+        row.addView(chevron);
+        row.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                page = target;
+                build();
+            }
+        });
+        return row;
+    }
+
+    private View currentDefaultMini() {
+        try {
+            PaymentServices.Result result = PaymentServices.find(this);
+            for (PaymentServices.Entry e : result.payment) {
+                if (!e.isDefault) continue;
+                LinearLayout row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setBackground(Ui.rounded(this, Ui.GREEN_BG, 16, 0, 0));
+                row.setPadding(Ui.dp(this, 14), Ui.dp(this, 8),
+                        Ui.dp(this, 14), Ui.dp(this, 8));
+                row.addView(Ui.appIcon(this, e, 40));
+                LinearLayout texts = new LinearLayout(this);
+                texts.setOrientation(LinearLayout.VERTICAL);
+                texts.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 8), 0);
+                texts.addView(Ui.text(this, PaymentServices.displayName(this, e),
+                        16, true, Ui.INK));
+                texts.addView(Ui.text(this,
+                        e.appLabel + " · " + t("الافتراضي الآن", "Default now"),
+                        12, false, Ui.MUTED));
+                row.addView(texts, new LinearLayout.LayoutParams(
+                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                TextView check = Ui.text(this, "✓", 18, true, Color.WHITE);
+                check.setGravity(Gravity.CENTER);
+                android.graphics.drawable.GradientDrawable bg =
+                        new android.graphics.drawable.GradientDrawable();
+                bg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+                bg.setColor(Ui.GREEN);
+                check.setBackground(bg);
+                check.setLayoutParams(new LinearLayout.LayoutParams(
+                        Ui.dp(this, 30), Ui.dp(this, 30)));
+                row.addView(check);
+                row.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        page = 2;
+                        build();
+                    }
+                });
+                return row;
+            }
+        } catch (Exception ignored) {
+        }
+        return null;
+    }
+
+    private void buildGeneral(LinearLayout sheet) {
         // ---- Language ----
         sheet.addView(Ui.sectionHeader(this, R.drawable.ic_globe,
                 t("اللغة", "Language"), null, -1, null));
@@ -64,7 +224,9 @@ public class SettingsActivity extends Activity {
         addSpace(sheet, 14);
         sheet.addView(lockSegmented());
         addSpace(sheet, 26);
+    }
 
+    private void buildCards(LinearLayout sheet) {
         // ---- Which cards show on the front screen ----
         sheet.addView(Ui.sectionHeader(this, R.drawable.ic_layers,
                 t("الكروت اللي تظهر في الواجهة", "Cards Shown on the Front Screen"),
@@ -115,27 +277,6 @@ public class SettingsActivity extends Activity {
                 12, false, Ui.MUTED);
         hint.setPadding(Ui.dp(this, 4), Ui.dp(this, 14), Ui.dp(this, 4), 0);
         sheet.addView(hint);
-        addSpace(sheet, 26);
-        sheet.addView(Ui.sectionHeader(this, R.drawable.ic_card,
-                t("طريقة التغيير", "Switching"), "", -1, null));
-        addSpace(sheet, 12);
-        sheet.addView(directCard());
-        addSpace(sheet, 10);
-        sheet.addView(helpButtons());
-
-        addSpace(sheet, 26);
-        sheet.addView(Ui.sectionHeader(this, R.drawable.ic_nfc,
-                t("اختصار مركز التحكم", "Control Center Shortcut"), "", -1, null));
-        addSpace(sheet, 12);
-        sheet.addView(tileCard());
-        addSpace(sheet, 10);
-        sheet.addView(tileActionSegmented());
-
-        addSpace(sheet, 26);
-        sheet.addView(Ui.sectionHeader(this, R.drawable.ic_nfc,
-                t("اختصار إمكانية الوصول", "Accessibility Shortcut"), "", -1, null));
-        addSpace(sheet, 12);
-        sheet.addView(accessibilityCard());
 
         // ---- Auto-revert to primary card ----
         addSpace(sheet, 26);
@@ -149,6 +290,64 @@ public class SettingsActivity extends Activity {
         addSpace(sheet, 10);
         sheet.addView(revertDurationSegmented());
 
+        sheet.addView(Ui.sectionHeader(this, R.drawable.ic_card,
+                t("طريقة التغيير", "Switching"), "", -1, null));
+        addSpace(sheet, 12);
+        sheet.addView(directCard());
+        addSpace(sheet, 10);
+        sheet.addView(helpButtons());
+    }
+
+    private void buildShortcuts(LinearLayout sheet) {
+        sheet.addView(Ui.sectionHeader(this, R.drawable.ic_nfc,
+                t("اختصار مركز التحكم", "Control Center Shortcut"), "", -1, null));
+        addSpace(sheet, 12);
+        sheet.addView(tileCard());
+        addSpace(sheet, 10);
+        sheet.addView(tileActionSegmented());
+
+        addSpace(sheet, 26);
+        sheet.addView(Ui.sectionHeader(this, R.drawable.ic_nfc,
+                t("اختصار إمكانية الوصول", "Accessibility Shortcut"), "", -1, null));
+        addSpace(sheet, 12);
+        sheet.addView(accessibilityCard());
+
+        addSpace(sheet, 26);
+        sheet.addView(Ui.sectionHeader(this, R.drawable.ic_grid,
+                t("اختصارات اللانشر", "Launcher shortcuts"), "", -1, null));
+        addSpace(sheet, 12);
+        sheet.addView(infoBox(t(
+                "ضغطة طويلة على أيقونة TapSwitch في اللانشر بتطلع كروتك الظاهرة، والضغطة على أي كارت تخليه الافتراضي على طول.",
+                "Long-press the TapSwitch icon in your launcher to see your visible cards; tapping one makes it the default instantly.")));
+    }
+
+    private void buildAutomation(LinearLayout sheet) {
+        // ---- Automation / Tasker ----
+        addSpace(sheet, 26);
+        sheet.addView(Ui.sectionHeader(this, R.drawable.ic_nfc,
+                t("الأتمتة وTasker", "Automation & Tasker"),
+                t("مقفولة افتراضيًا لأن أي برنامج يقدر يبعت أمر التبديل. فعّلها بس لو هتستخدمها.",
+                  "Off by default because any app can send the switch command. Enable only if you use it."),
+                -1, null));
+        addSpace(sheet, 12);
+        sheet.addView(toggleCard(
+                t("السماح بأوامر الأتمتة", "Allow automation commands"),
+                t("Tasker أو غيره يبدّل الكارت بأمر Broadcast.",
+                  "Tasker or similar can switch the card with a broadcast intent."),
+                Features.automationEnabled(this),
+                new CompoundButton.OnCheckedChangeListener() {
+                    @Override public void onCheckedChanged(CompoundButton b, boolean checked) {
+                        Features.setAutomationEnabled(SettingsActivity.this, checked);
+                    }
+                }));
+        addSpace(sheet, 10);
+        sheet.addView(actionButton(t("شرح إعداد Tasker", "Tasker setup help"),
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) { automationHelp(); }
+                }));
+    }
+
+    private void buildNotifications(LinearLayout sheet) {
         // ---- Ongoing notification ----
         addSpace(sheet, 26);
         sheet.addView(Ui.sectionHeader(this, R.drawable.ic_info,
@@ -200,8 +399,9 @@ public class SettingsActivity extends Activity {
             }
         });
         sheet.addView(checkBtn);
+    }
 
-
+    private void buildBackupHistory(LinearLayout sheet) {
         // ---- Switch history ----
         addSpace(sheet, 26);
         sheet.addView(Ui.sectionHeader(this, R.drawable.ic_layers,
@@ -239,31 +439,9 @@ public class SettingsActivity extends Activity {
                 }), new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         sheet.addView(backupRow);
+    }
 
-        // ---- Automation / Tasker ----
-        addSpace(sheet, 26);
-        sheet.addView(Ui.sectionHeader(this, R.drawable.ic_nfc,
-                t("الأتمتة وTasker", "Automation & Tasker"),
-                t("مقفولة افتراضيًا لأن أي برنامج يقدر يبعت أمر التبديل. فعّلها بس لو هتستخدمها.",
-                  "Off by default because any app can send the switch command. Enable only if you use it."),
-                -1, null));
-        addSpace(sheet, 12);
-        sheet.addView(toggleCard(
-                t("السماح بأوامر الأتمتة", "Allow automation commands"),
-                t("Tasker أو غيره يبدّل الكارت بأمر Broadcast.",
-                  "Tasker or similar can switch the card with a broadcast intent."),
-                Features.automationEnabled(this),
-                new CompoundButton.OnCheckedChangeListener() {
-                    @Override public void onCheckedChanged(CompoundButton b, boolean checked) {
-                        Features.setAutomationEnabled(SettingsActivity.this, checked);
-                    }
-                }));
-        addSpace(sheet, 10);
-        sheet.addView(actionButton(t("شرح إعداد Tasker", "Tasker setup help"),
-                new View.OnClickListener() {
-                    @Override public void onClick(View v) { automationHelp(); }
-                }));
-
+    private void buildAbout(LinearLayout sheet) {
         // ---- About / explainer ----
         addSpace(sheet, 26);
         sheet.addView(Ui.sectionHeader(this, R.drawable.ic_info,
@@ -283,7 +461,20 @@ public class SettingsActivity extends Activity {
         });
         sheet.addView(aboutBtn);
 
-        TextView credit = Ui.text(this, "TapSwitch · By Ammar Morad · v2.6",
+        addSpace(sheet, 10);
+        sheet.addView(actionButton("GitHub · ammar-morad/TapSwitch",
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        try {
+                            startActivity(new android.content.Intent(
+                                    android.content.Intent.ACTION_VIEW,
+                                    android.net.Uri.parse(
+                                            "https://github.com/ammar-morad/TapSwitch")));
+                        } catch (Exception ignored) {
+                        }
+                    }
+                }));
+        TextView credit = Ui.text(this, "TapSwitch · By Ammar Morad · v2.7",
                 12, false, Ui.MUTED);
         credit.setGravity(Gravity.CENTER);
         credit.setPadding(0, Ui.dp(this, 22), 0, 0);
@@ -298,11 +489,11 @@ public class SettingsActivity extends Activity {
 
         TextView back = Ui.headerButton(this, Lang.isArabic(this) ? "→" : "←");
         back.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { finish(); }
+            @Override public void onClick(View v) { onBackPressed(); }
         });
         row.addView(back);
 
-        TextView title = Ui.text(this, t("الإعدادات", "Settings"), 23, true, Color.WHITE);
+        TextView title = Ui.text(this, pageTitles()[page], 23, true, Color.WHITE);
         title.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), 0);
         row.addView(title);
         header.addView(row);

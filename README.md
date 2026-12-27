@@ -38,6 +38,7 @@ In Egypt, Google Wallet is not officially available and does not accept local ca
 
 ## Features
 
+- Grouped Settings: short category list (General, Cards & Default, Shortcuts, Automation, Notifications, Backup & History, About), each opening its own screen
 - One-tap switching between bank Pay apps, with the current default clearly marked
 - Direct switching without the system "Default wallet app" screen:
   - with root, or
