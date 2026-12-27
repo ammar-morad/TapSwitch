@@ -199,7 +199,7 @@ public class MainActivity extends Activity {
         root.removeAllViews();
         bottomBar.removeAllViews();
         Ui.applyDirection(this, bottomBar);
-        TextView version = Ui.text(this, "By Ammar Morad · v2.5", 12, false, Ui.MUTED);
+        TextView version = Ui.text(this, "By Ammar Morad · v2.5.1", 12, false, Ui.MUTED);
         version.setGravity(Gravity.CENTER);
         version.setPadding(0, 0, 0, Ui.dp(this, 6));
         bottomBar.addView(version);

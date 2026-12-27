@@ -1,5 +1,17 @@
 # Changelog
 
+## v2.5.1
+
+### العربية
+
+- **إشارة واضحة عند التبديل من مركز التحكم**: الضغطة على الأيقونة بتقفل لوحة مركز التحكم وبتطلع كارت كبير باسم الكارت الجديد «بقى هو الكارت الافتراضي» مع اهتزاز خفيف، بدل الإشعار الصغير اللي كان بيختفي ورا اللوحة.
+- أيقونة مركز التحكم بقى اسمها هو اسم الكارت الافتراضي الحالي نفسه (مثلًا CIB)، و«TapSwitch» تحتها.
+
+### English
+
+- **Unmistakable feedback when switching from the control center**: tapping the tile collapses the panel and shows a large card naming the new default ("is now the default card") with a short vibration, instead of a small toast hidden behind the panel.
+- The control-center tile now shows the current default card's name as its label (e.g. CIB), with "TapSwitch" as the subtitle.
+
 ## v2.5
 
 ### العربية

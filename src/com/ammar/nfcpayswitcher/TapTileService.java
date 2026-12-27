@@ -9,7 +9,9 @@ import android.service.quicksettings.TileService;
 import java.util.List;
 import android.os.Handler;
 import android.os.Looper;
-import android.widget.Toast;
+import android.content.Context;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
 
 /** Quick Settings tile: shows the current default card; tap cycles to the next
  *  visible card directly (or opens card selection, per Settings). */
@@ -21,9 +23,10 @@ public class TapTileService extends TileService {
         Tile tile = getQsTile();
         if (tile == null) return;
         tile.setState(Tile.STATE_ACTIVE);
-        tile.setLabel("TapSwitch");
+        String current = currentDefaultName();
+        tile.setLabel(current.length() > 0 ? current : "TapSwitch");
         if (Build.VERSION.SDK_INT >= 29) {
-            tile.setSubtitle(currentDefaultName());
+            tile.setSubtitle("TapSwitch");
         }
         tile.updateTile();
     }
@@ -77,12 +80,13 @@ public class TapTileService extends TileService {
                             Features.onSwitched(TapTileService.this, next.component);
                             String name = PaymentServices.displayName(
                                     TapTileService.this, next);
-                            Toast.makeText(TapTileService.this, Lang.t(
-                                    TapTileService.this,
-                                    "بقى " + name + " هو الافتراضي",
-                                    name + " is now the default"),
-                                    Toast.LENGTH_SHORT).show();
                             onStartListening();
+                            vibrate();
+                            Intent feedback = new Intent(TapTileService.this,
+                                    FeedbackActivity.class);
+                            feedback.putExtra(FeedbackActivity.EXTRA_NAME, name);
+                            feedback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                            open(feedback);
                         } else {
                             Intent intent = new Intent(TapTileService.this,
                                     MainActivity.class);
@@ -95,6 +99,17 @@ public class TapTileService extends TileService {
             }
         }).start();
         return true;
+    }
+
+    private void vibrate() {
+        try {
+            Vibrator v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+            if (v != null) {
+                v.vibrate(VibrationEffect.createOneShot(60,
+                        VibrationEffect.DEFAULT_AMPLITUDE));
+            }
+        } catch (Exception ignored) {
+        }
     }
 
     private void open(Intent intent) {

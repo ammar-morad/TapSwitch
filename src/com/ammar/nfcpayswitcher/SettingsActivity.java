@@ -220,7 +220,7 @@ public class SettingsActivity extends Activity {
         });
         sheet.addView(aboutBtn);
 
-        TextView credit = Ui.text(this, "TapSwitch · By Ammar Morad · v2.5",
+        TextView credit = Ui.text(this, "TapSwitch · By Ammar Morad · v2.5.1",
                 12, false, Ui.MUTED);
         credit.setGravity(Gravity.CENTER);
         credit.setPadding(0, Ui.dp(this, 22), 0, 0);
