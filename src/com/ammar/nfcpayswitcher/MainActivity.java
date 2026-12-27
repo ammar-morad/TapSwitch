@@ -22,6 +22,8 @@ public class MainActivity extends Activity {
     private LinearLayout bottomBar;
     private android.widget.FrameLayout frame;
     private boolean lockShown = false;
+    private boolean explainerShowing = false;
+    private boolean updateChecked = false;
     private ComponentName pendingSwitch;
 
     private String t(String ar, String en) {
@@ -79,6 +81,15 @@ public class MainActivity extends Activity {
             lockShown = false;
             setContentView(frame);
             refresh();
+            Features.refreshShortcuts(this);
+            Features.refreshOngoingNotification(this);
+            if (!Features.explainerSeen(this) && !explainerShowing) {
+                explainerShowing = true;
+                Features.showExplainer(this);
+            } else if (!updateChecked) {
+                updateChecked = true;
+                Updates.maybeCheck(this);
+            }
         }
     }
 
@@ -188,7 +199,7 @@ public class MainActivity extends Activity {
         root.removeAllViews();
         bottomBar.removeAllViews();
         Ui.applyDirection(this, bottomBar);
-        TextView version = Ui.text(this, "By Ammar Morad · v2.4", 12, false, Ui.MUTED);
+        TextView version = Ui.text(this, "By Ammar Morad · v2.5", 12, false, Ui.MUTED);
         version.setGravity(Gravity.CENTER);
         version.setPadding(0, 0, 0, Ui.dp(this, 6));
         bottomBar.addView(version);
@@ -358,13 +369,53 @@ public class MainActivity extends Activity {
         });
         row.setOnLongClickListener(new View.OnLongClickListener() {
             @Override public boolean onLongClick(View v) {
-                Ui.renameDialog(MainActivity.this, e, new Runnable() {
-                    @Override public void run() { refresh(); }
-                });
+                cardMenu(e);
                 return true;
             }
         });
         return row;
+    }
+
+    /** Long-press menu: rename, or move the card up/down in the user's order. */
+    private void cardMenu(final PaymentServices.Entry e) {
+        final String[] items = {
+                t("تسمية الكارت", "Rename card"),
+                t("تحريك لفوق", "Move up"),
+                t("تحريك لتحت", "Move down")};
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(PaymentServices.displayName(this, e))
+                .setItems(items, new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(
+                            android.content.DialogInterface d, int which) {
+                        if (which == 0) {
+                            Ui.renameDialog(MainActivity.this, e, new Runnable() {
+                                @Override public void run() { refresh(); }
+                            });
+                        } else {
+                            moveCard(e, which == 1 ? -1 : 1);
+                        }
+                    }
+                })
+                .show();
+    }
+
+    private void moveCard(PaymentServices.Entry e, int delta) {
+        PaymentServices.Result result = PaymentServices.find(this);
+        List<PaymentServices.Entry> visible =
+                PaymentServices.visiblePayment(this, result);
+        int index = -1;
+        for (int i = 0; i < visible.size(); i++) {
+            if (visible.get(i).key().equals(e.key())) { index = i; break; }
+        }
+        int target = index + delta;
+        if (index < 0 || target < 0 || target >= visible.size()) return;
+        java.util.Collections.swap(visible, index, target);
+        java.util.List<String> keys = new java.util.ArrayList<>();
+        for (PaymentServices.Entry entry : visible) keys.add(entry.key());
+        Features.setCardOrder(this, keys);
+        PaymentServices.updateWidgets(this);
+        Features.refreshShortcuts(this);
+        refresh();
     }
 
     private View bottomButtons() {
@@ -440,8 +491,8 @@ public class MainActivity extends Activity {
                             ? t("بقى هو الدفع الافتراضي", "It is now the payment default")
                             : t("الافتراضي ما اتغيرش", "The default did not change"),
                     Toast.LENGTH_SHORT).show();
+            if (now) Features.onSwitched(this, pendingSwitch);
             pendingSwitch = null;
-            PaymentServices.updateWidgets(this);
         }
     }
 }

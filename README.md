@@ -29,7 +29,7 @@ Switch your phone's NFC default payment card in one tap.
 No. Google Wallet stores the card itself and pays with it. TapSwitch stores no card and makes no payment; it is just a switch between the bank apps you already have.
 
 **Do I enter my card number into TapSwitch?**
-No, never. There is nowhere in the app to enter a card number, it asks for no banking data, and it does not connect to the internet.
+No, never. There is nowhere in the app to enter a card number, it asks for no banking data. Its only internet use is checking GitHub once a day for a new TapSwitch version (can be turned off in Settings); it sends no data about you or your cards.
 
 **I have two cards in the same bank app. How do I switch between them?**
 Use the "default card" setting inside that bank app. TapSwitch switches between different bank apps, not between cards inside one app.
@@ -48,6 +48,12 @@ In Egypt, Google Wallet is not officially available and does not accept local ca
 - Accessibility shortcut: floating button that opens card selection (reads no screen content)
 - Optional app lock: fingerprint, password, or none
 - Choose which cards appear on the front screen and widget; rename a bank app after your card
+- Auto-revert to a primary card after 1/5/15/30 minutes
+- Control-center tile tap cycles to the next card directly (or opens the app, your choice)
+- Launcher shortcuts: long-press the app icon to switch to a card
+- Optional ongoing notification with the current default and a next-card button
+- Reorder cards (long-press a card); order applies everywhere
+- Update notifications from GitHub releases (the app's only internet use; can be turned off)
 - Arabic and English interface
 
 TapSwitch never touches bank apps, card data, or payment credentials. It only changes which already-registered payment service Android treats as the NFC default. Selection is per bank app: if one app holds several cards, its own default-card setting still decides which card is charged.

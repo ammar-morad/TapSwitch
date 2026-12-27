@@ -1,0 +1,37 @@
+# Changelog
+
+## v2.5
+
+### العربية
+
+- **الرجوع التلقائي للكارت الأساسي**: اختار كارت أساسي ومدة (إيقاف/1/5/15/30 دقيقة) من الإعدادات، ولو بدّلت لكارت تاني هيرجع لوحده للأساسي بعد المدة. لو معرفش يرجع لوحده هيجيلك إشعار تبدّل يدوي.
+- **أيقونة مركز التحكم تبدّل على طول**: الضغطة عليها بتبدّل للكارت اللي بعده مباشرة (تقدر ترجعها تفتح البرنامج من الإعدادات).
+- **اختصارات على أيقونة البرنامج**: ضغطة طويلة على الأيقونة تطلع كروتك، دوس على كارت يبقى الافتراضي.
+- **إشعار ثابت اختياري** بيوريك الكارت الافتراضي الحالي وفيه زرار «الكارت اللي بعده».
+- **ترتيب الكروت**: ضغطة طويلة على كارت في الشاشة الرئيسية، حرّكه لفوق أو لتحت، والترتيب بيطبق على الشاشة والـ Widget والأيقونة والاختصارات.
+- الخدمات المتكررة بنفس الاسم في الإعدادات بقت تظهر مرة واحدة.
+- **شرح أول مرة** جوه البرنامج: TapSwitch مش بديل Google Wallet ومبيخزّنش بيانات كارت.
+- **إشعارات التحديث**: البرنامج بيتحقق من نسخة جديدة على GitHub مرة واحدة في اليوم لما يفتح، ويعلمك بإشعار وجوّه البرنامج لو نزلت نسخة. دي الحاجة الوحيدة اللي بيستخدم فيها النت، ومبيبعتش أي بيانات عنك أو عن كروتك. تقدر تقفلها من الإعدادات، وفيه زرار «التحقق دلوقتي».
+
+### English
+
+- **Auto-revert to your primary card**: pick a primary card and a duration (Off/1/5/15/30 min) in Settings; after switching away, TapSwitch returns to the primary automatically. If it cannot, you get a notification to switch back manually.
+- **Control-center tile cycles directly**: tapping it switches to the next card (you can set it back to opening the app in Settings).
+- **Launcher shortcuts**: long-press the app icon to switch straight to a card.
+- **Optional ongoing notification** showing the current default, with a "Next card" button.
+- **Card ordering**: long-press a card on the main screen to move it up/down; the order applies to the main screen, widget, tile and shortcuts.
+- Duplicate services with the same name now appear once in Settings.
+- **First-run explainer** inside the app: TapSwitch is not a Google Wallet replacement and stores no card data.
+- **Update notifications**: the app checks GitHub for a new version once a day on open and notifies you in-app and by notification. This is its only internet use; it sends no data about you or your cards. Can be turned off in Settings, with a "Check now" button.
+
+## v2.4
+
+### العربية
+
+- زرارين شرح جوه الإعدادات لطريقتي التبديل المباشر من غير روت: Shizuku وADB، كل واحد بخطواته وزرار نسخ الأمر.
+- أول نسخة منشورة على GitHub مع الـ APK جاهز للتنزيل.
+
+### English
+
+- In-app help for both no-root direct-switching paths, Shizuku and ADB, each with steps and a copy-command button.
+- First release published on GitHub with a ready-to-download APK.

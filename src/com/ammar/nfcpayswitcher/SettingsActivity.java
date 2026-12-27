@@ -78,25 +78,36 @@ public class SettingsActivity extends Activity {
         addSpace(sheet, 16);
 
         PaymentServices.Result result = PaymentServices.find(this);
+        // Dedupe: same package + labels shown once; toggle applies to all copies.
+        java.util.Map<String, java.util.List<PaymentServices.Entry>> groups =
+                new java.util.LinkedHashMap<>();
+        for (PaymentServices.Entry e : result.payment) {
+            String groupKey = e.component.getPackageName() + "|"
+                    + e.appLabel + "|" + e.serviceLabel;
+            java.util.List<PaymentServices.Entry> group = groups.get(groupKey);
+            if (group == null) {
+                group = new java.util.ArrayList<>();
+                groups.put(groupKey, group);
+            }
+            group.add(e);
+        }
         if (result.payment.isEmpty()) {
             sheet.addView(Ui.text(this, t("مفيش خدمة دفع ظاهرة على الموبايل.",
                     "No payment service is visible on this phone."),
                     15, false, Ui.MUTED));
-            return;
+        } else {
+            LinearLayout container = new LinearLayout(this);
+            container.setOrientation(LinearLayout.VERTICAL);
+            container.setBackground(Ui.rounded(this, Color.WHITE, 18, Ui.BORDER, 1));
+            container.setPadding(Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6));
+            boolean first = true;
+            for (java.util.List<PaymentServices.Entry> group : groups.values()) {
+                if (!first) container.addView(Ui.divider(this));
+                container.addView(cardRow(group.get(0), true, group));
+                first = false;
+            }
+            sheet.addView(container);
         }
-
-        LinearLayout container = new LinearLayout(this);
-        container.setOrientation(LinearLayout.VERTICAL);
-        container.setBackground(Ui.rounded(this, Color.WHITE, 18, Ui.BORDER, 1));
-        container.setPadding(Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6));
-
-        boolean first = true;
-        for (PaymentServices.Entry e : result.payment) {
-            if (!first) container.addView(Ui.divider(this));
-            container.addView(cardRow(e, true));
-            first = false;
-        }
-        sheet.addView(container);
 
         TextView hint = Ui.text(this, t(
                 "ضغطة طويلة على أي كارت لتسميته باسم تعرفه.",
@@ -117,6 +128,8 @@ public class SettingsActivity extends Activity {
                 t("اختصار مركز التحكم", "Control Center Shortcut"), "", -1, null));
         addSpace(sheet, 12);
         sheet.addView(tileCard());
+        addSpace(sheet, 10);
+        sheet.addView(tileActionSegmented());
 
         addSpace(sheet, 26);
         sheet.addView(Ui.sectionHeader(this, R.drawable.ic_nfc,
@@ -124,7 +137,90 @@ public class SettingsActivity extends Activity {
         addSpace(sheet, 12);
         sheet.addView(accessibilityCard());
 
-        TextView credit = Ui.text(this, "TapSwitch · By Ammar Morad · v2.4",
+        // ---- Auto-revert to primary card ----
+        addSpace(sheet, 26);
+        sheet.addView(Ui.sectionHeader(this, R.drawable.ic_card,
+                t("الرجوع التلقائي", "Auto-revert"),
+                t("لو بدّلت لكارت تاني، يرجع لوحده للكارت الأساسي بعد المدة.",
+                  "After switching away, return to your primary card automatically."),
+                -1, null));
+        addSpace(sheet, 12);
+        sheet.addView(primaryPicker(result));
+        addSpace(sheet, 10);
+        sheet.addView(revertDurationSegmented());
+
+        // ---- Ongoing notification ----
+        addSpace(sheet, 26);
+        sheet.addView(Ui.sectionHeader(this, R.drawable.ic_info,
+                t("إشعار ثابت", "Ongoing notification"), "", -1, null));
+        addSpace(sheet, 12);
+        sheet.addView(toggleCard(
+                t("إشعار بالكارت الافتراضي", "Default card notification"),
+                t("إشعار ثابت بيوريك الافتراضي الحالي وفيه زرار للكارت اللي بعده.",
+                  "A permanent notification showing the current default, with a next-card button."),
+                Features.ongoingNotification(this),
+                new CompoundButton.OnCheckedChangeListener() {
+                    @Override public void onCheckedChanged(CompoundButton b, boolean checked) {
+                        Features.setOngoingNotification(SettingsActivity.this, checked);
+                        if (checked) requestNotificationPermission();
+                        Features.refreshOngoingNotification(SettingsActivity.this);
+                    }
+                }));
+
+        // ---- Updates ----
+        addSpace(sheet, 26);
+        sheet.addView(Ui.sectionHeader(this, R.drawable.ic_globe,
+                t("التحديثات", "Updates"),
+                t("البرنامج بيستخدم النت لحاجة واحدة بس: التحقق من نسخة جديدة على GitHub. مبيبعتش أي بيانات عنك أو عن كروتك.",
+                  "The app uses the internet for one thing only: checking GitHub for a new version. It sends no data about you or your cards."),
+                -1, null));
+        addSpace(sheet, 12);
+        sheet.addView(toggleCard(
+                t("إشعارات التحديث", "Update notifications"),
+                t("يتحقق مرة واحدة في اليوم لما البرنامج يفتح، ويعلمك لو نزلت نسخة جديدة.",
+                  "Checks once a day when the app opens and tells you about new versions."),
+                Updates.enabled(this),
+                new CompoundButton.OnCheckedChangeListener() {
+                    @Override public void onCheckedChanged(CompoundButton b, boolean checked) {
+                        Updates.setEnabled(SettingsActivity.this, checked);
+                        if (checked) requestNotificationPermission();
+                    }
+                }));
+        addSpace(sheet, 10);
+        TextView checkBtn = Ui.text(this,
+                t("التحقق من التحديثات دلوقتي", "Check for updates now"),
+                15, true, Ui.BLUE);
+        checkBtn.setGravity(Gravity.CENTER);
+        checkBtn.setIncludeFontPadding(false);
+        checkBtn.setBackground(Ui.rounded(this, Color.rgb(226, 236, 250), 14, 0, 0));
+        checkBtn.setPadding(0, Ui.dp(this, 14), 0, Ui.dp(this, 14));
+        checkBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                Updates.check(SettingsActivity.this, true);
+            }
+        });
+        sheet.addView(checkBtn);
+
+        // ---- About / explainer ----
+        addSpace(sheet, 26);
+        sheet.addView(Ui.sectionHeader(this, R.drawable.ic_info,
+                t("عن TapSwitch", "About TapSwitch"), "", -1, null));
+        addSpace(sheet, 12);
+        TextView aboutBtn = Ui.text(this,
+                t("TapSwitch بيعمل إيه؟", "What does TapSwitch do?"),
+                15, true, Ui.BLUE);
+        aboutBtn.setGravity(Gravity.CENTER);
+        aboutBtn.setIncludeFontPadding(false);
+        aboutBtn.setBackground(Ui.rounded(this, Color.rgb(226, 236, 250), 14, 0, 0));
+        aboutBtn.setPadding(0, Ui.dp(this, 14), 0, Ui.dp(this, 14));
+        aboutBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                Features.showExplainer(SettingsActivity.this);
+            }
+        });
+        sheet.addView(aboutBtn);
+
+        TextView credit = Ui.text(this, "TapSwitch · By Ammar Morad · v2.5",
                 12, false, Ui.MUTED);
         credit.setGravity(Gravity.CENTER);
         credit.setPadding(0, Ui.dp(this, 22), 0, 0);
@@ -298,7 +394,8 @@ public class SettingsActivity extends Activity {
         return box;
     }
 
-    private View cardRow(final PaymentServices.Entry e, boolean isPayment) {
+    private View cardRow(final PaymentServices.Entry e, boolean isPayment,
+            final java.util.List<PaymentServices.Entry> group) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
@@ -331,8 +428,11 @@ public class SettingsActivity extends Activity {
                 new int[]{Color.WHITE, Color.WHITE}));
         toggle.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override public void onCheckedChanged(CompoundButton b, boolean checked) {
-                PaymentServices.setVisible(SettingsActivity.this, e, checked);
+                for (PaymentServices.Entry member : group) {
+                    PaymentServices.setVisible(SettingsActivity.this, member, checked);
+                }
                 PaymentServices.updateWidgets(SettingsActivity.this);
+                Features.refreshShortcuts(SettingsActivity.this);
             }
         });
         row.addView(toggle);
@@ -503,8 +603,8 @@ public class SettingsActivity extends Activity {
                 t("أيقونة في مركز التحكم", "Icon in the control center"),
                 16, true, Ui.INK));
         TextView sub = Ui.text(this,
-                t("زي الواي فاي والبلوتوث، والضغطة عليها تفتح اختيار الكارت.",
-                  "Like Wi-Fi and Bluetooth; tapping it opens card selection."),
+                t("زي الواي فاي والبلوتوث. الضغطة عليها تبدّل للكارت اللي بعده على طول، أو تفتح الاختيار، حسب اختيارك تحت.",
+                  "Like Wi-Fi and Bluetooth. Tapping cycles to the next card, or opens selection, as chosen below."),
                 13, false, Ui.MUTED);
         sub.setPadding(0, Ui.dp(this, 3), 0, 0);
         titles.addView(sub);
@@ -566,6 +666,160 @@ public class SettingsActivity extends Activity {
             }
         });
         return card;
+    }
+
+
+    private void requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= 33 && !Features.notificationsAllowed(this)) {
+            requestPermissions(new String[]{
+                    android.Manifest.permission.POST_NOTIFICATIONS}, 77);
+        }
+    }
+
+    /** Generic settings toggle card in the direct-switch style. */
+    private View toggleCard(String title, String subtitle, boolean checked,
+                            final CompoundButton.OnCheckedChangeListener listener) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setBackground(Ui.rounded(this, Color.WHITE, 18, Ui.BORDER, 1));
+        int pad = Ui.dp(this, 16);
+        card.setPadding(pad, pad, pad, pad);
+        card.addView(Ui.iconBox(this, R.drawable.ic_info,
+                Color.rgb(226, 236, 250), 48, 28, Ui.BLUE));
+        LinearLayout titles = new LinearLayout(this);
+        titles.setOrientation(LinearLayout.VERTICAL);
+        titles.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), 0);
+        titles.addView(Ui.text(this, title, 16, true, Ui.INK));
+        TextView sub = Ui.text(this, subtitle, 13, false, Ui.MUTED);
+        sub.setPadding(0, Ui.dp(this, 3), 0, 0);
+        titles.addView(sub);
+        card.addView(titles, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        final Switch toggle = new Switch(this);
+        toggle.setChecked(checked);
+        toggle.setTrackTintList(new ColorStateList(
+                new int[][]{{android.R.attr.state_checked}, {}},
+                new int[]{Ui.BLUE, Color.rgb(203, 213, 225)}));
+        toggle.setThumbTintList(new ColorStateList(
+                new int[][]{{android.R.attr.state_checked}, {}},
+                new int[]{Color.WHITE, Color.WHITE}));
+        toggle.setOnCheckedChangeListener(listener);
+        card.addView(toggle);
+        card.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                toggle.setChecked(!toggle.isChecked());
+            }
+        });
+        return card;
+    }
+
+    private View segmented(String[] labels, int selectedIndex,
+                           final java.util.function.IntConsumer onPick) {
+        LinearLayout wrap = new LinearLayout(this);
+        wrap.setOrientation(LinearLayout.HORIZONTAL);
+        wrap.setBackground(Ui.rounded(this, Color.WHITE, 16, Ui.BORDER, 1));
+        wrap.setPadding(Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4));
+        for (int i = 0; i < labels.length; i++) {
+            final int index = i;
+            boolean selected = i == selectedIndex;
+            TextView segment = Ui.text(this,
+                    (selected ? "✓ " : "") + labels[i],
+                    14, selected, selected ? Color.WHITE : Ui.INK);
+            segment.setGravity(Gravity.CENTER);
+            if (selected) segment.setBackground(Ui.rounded(this, Ui.BLUE, 13, 0, 0));
+            segment.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 12));
+            segment.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { onPick.accept(index); }
+            });
+            wrap.addView(segment, new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        }
+        return wrap;
+    }
+
+    private View tileActionSegmented() {
+        String[] labels = {t("تبديل مباشر", "Cycle cards"),
+                t("فتح البرنامج", "Open app")};
+        return segmented(labels, Features.tileCycle(this) ? 0 : 1,
+                new java.util.function.IntConsumer() {
+                    @Override public void accept(int index) {
+                        Features.setTileCycle(SettingsActivity.this, index == 0);
+                        build();
+                    }
+                });
+    }
+
+    private View revertDurationSegmented() {
+        final int[] values = {0, 1, 5, 15, 30};
+        String[] labels = {t("إيقاف", "Off"), "1 " + t("د", "min"),
+                "5 " + t("د", "min"), "15 " + t("د", "min"), "30 " + t("د", "min")};
+        int current = Features.revertMinutes(this);
+        int selected = 0;
+        for (int i = 0; i < values.length; i++) {
+            if (values[i] == current) selected = i;
+        }
+        return segmented(labels, selected, new java.util.function.IntConsumer() {
+            @Override public void accept(int index) {
+                Features.setRevertMinutes(SettingsActivity.this, values[index]);
+                Features.rearmAutoRevert(SettingsActivity.this);
+                build();
+            }
+        });
+    }
+
+    /** Radio list of visible cards to pick the primary (auto-revert target). */
+    private View primaryPicker(PaymentServices.Result result) {
+        java.util.List<PaymentServices.Entry> visible =
+                PaymentServices.visiblePayment(this, result);
+        LinearLayout container = new LinearLayout(this);
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.setBackground(Ui.rounded(this, Color.WHITE, 18, Ui.BORDER, 1));
+        container.setPadding(Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6));
+        if (visible.isEmpty()) {
+            TextView empty = Ui.text(this,
+                    t("مفيش كروت ظاهرة تختار منها الأساسي.",
+                      "No visible cards to pick a primary from."),
+                    14, false, Ui.MUTED);
+            empty.setPadding(Ui.dp(this, 12), Ui.dp(this, 12),
+                    Ui.dp(this, 12), Ui.dp(this, 12));
+            container.addView(empty);
+            return container;
+        }
+        String primary = Features.primaryKey(this);
+        boolean first = true;
+        for (final PaymentServices.Entry e : visible) {
+            if (!first) container.addView(Ui.divider(this));
+            first = false;
+            boolean selected = e.key().equals(primary);
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(Ui.dp(this, 10), Ui.dp(this, 12),
+                    Ui.dp(this, 10), Ui.dp(this, 12));
+            if (selected) row.setBackground(Ui.rounded(this, Ui.GREEN_BG, 14, 0, 0));
+            row.addView(Ui.appIcon(this, e, 52));
+            LinearLayout texts = new LinearLayout(this);
+            texts.setOrientation(LinearLayout.VERTICAL);
+            texts.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 10), 0);
+            texts.addView(Ui.text(this, PaymentServices.displayName(this, e),
+                    17, true, Ui.INK));
+            texts.addView(Ui.text(this,
+                    selected ? t("الكارت الأساسي", "Primary card") : e.appLabel,
+                    13, false, Ui.MUTED));
+            row.addView(texts, new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            row.addView(Ui.radioDot(this, selected));
+            row.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    Features.setPrimaryKey(SettingsActivity.this, e.key());
+                    Features.rearmAutoRevert(SettingsActivity.this);
+                    build();
+                }
+            });
+            container.addView(row);
+        }
+        return container;
     }
 
     private void requestTile() {

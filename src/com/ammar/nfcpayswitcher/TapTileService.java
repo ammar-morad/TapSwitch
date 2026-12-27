@@ -7,8 +7,12 @@ import android.service.quicksettings.Tile;
 import android.service.quicksettings.TileService;
 
 import java.util.List;
+import android.os.Handler;
+import android.os.Looper;
+import android.widget.Toast;
 
-/** Quick Settings tile: shows the current default card, tap opens card selection. */
+/** Quick Settings tile: shows the current default card; tap cycles to the next
+ *  visible card directly (or opens card selection, per Settings). */
 public class TapTileService extends TileService {
 
     @Override
@@ -40,15 +44,57 @@ public class TapTileService extends TileService {
     @Override
     public void onClick() {
         super.onClick();
-        final Intent intent = new Intent(this, MainActivity.class);
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        final Runnable action = new Runnable() {
+            @Override public void run() {
+                if (Features.tileCycle(TapTileService.this) && cycleToNext()) {
+                    return;
+                }
+                Intent intent = new Intent(TapTileService.this, MainActivity.class);
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                        | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                open(intent);
+            }
+        };
         if (isLocked()) {
-            unlockAndRun(new Runnable() {
-                @Override public void run() { open(intent); }
-            });
+            unlockAndRun(action);
         } else {
-            open(intent);
+            action.run();
         }
+    }
+
+    /** Direct cycle; returns false when it cannot switch silently. */
+    private boolean cycleToNext() {
+        if (!Lang.directSwitch(this)) return false;
+        final PaymentServices.Entry next = Features.nextCard(this);
+        if (next == null) return false;
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final boolean ok = PaymentServices.tryDirectSwitch(
+                        TapTileService.this, next.component);
+                new Handler(Looper.getMainLooper()).post(new Runnable() {
+                    @Override public void run() {
+                        if (ok) {
+                            Features.onSwitched(TapTileService.this, next.component);
+                            String name = PaymentServices.displayName(
+                                    TapTileService.this, next);
+                            Toast.makeText(TapTileService.this, Lang.t(
+                                    TapTileService.this,
+                                    "بقى " + name + " هو الافتراضي",
+                                    name + " is now the default"),
+                                    Toast.LENGTH_SHORT).show();
+                            onStartListening();
+                        } else {
+                            Intent intent = new Intent(TapTileService.this,
+                                    MainActivity.class);
+                            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                                    | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                            open(intent);
+                        }
+                    }
+                });
+            }
+        }).start();
+        return true;
     }
 
     private void open(Intent intent) {

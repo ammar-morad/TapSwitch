@@ -1,12 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.ammar.nfcpayswitcher"
-    android:versionCode="15"
-    android:versionName="2.4">
+    android:versionCode="16"
+    android:versionName="2.5">
 
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
 
     <uses-permission android:name="android.permission.NFC" />
+    <!-- Only for checking GitHub for a new TapSwitch version. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- Granted once via adb/Shizuku for direct switching without root. -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS"
@@ -48,7 +52,7 @@
 
         <activity
             android:name=".SwitchActivity"
-            android:exported="false"
+            android:exported="true"
             android:excludeFromRecents="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
@@ -89,6 +93,21 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/pay_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".RevertReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".NextCardReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
         </receiver>
     </application>
 </manifest>

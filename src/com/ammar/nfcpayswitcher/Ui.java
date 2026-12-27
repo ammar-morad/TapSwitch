@@ -212,6 +212,7 @@ public final class Ui {
                                 PaymentServices.setAlias(activity, e.key(),
                                         input.getText().toString());
                                 PaymentServices.updateWidgets(activity);
+                                Features.refreshShortcuts(activity);
                                 if (after != null) after.run();
                             }
                         })
@@ -220,6 +221,7 @@ public final class Ui {
                             @Override public void onClick(DialogInterface d, int w) {
                                 PaymentServices.setAlias(activity, e.key(), null);
                                 PaymentServices.updateWidgets(activity);
+                                Features.refreshShortcuts(activity);
                                 if (after != null) after.run();
                             }
                         })

@@ -62,7 +62,7 @@ public class SwitchActivity extends Activity {
                             (name != null ? name : "It") + " is now the payment default")
                             : Lang.t(this, "الافتراضي ما اتغيرش", "The default did not change"),
                     Toast.LENGTH_SHORT).show();
-            PaymentServices.updateWidgets(this);
+            if (now) Features.onSwitched(this, target);
         }
         finish();
     }

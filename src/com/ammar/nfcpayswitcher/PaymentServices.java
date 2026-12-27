@@ -218,7 +218,7 @@ public final class PaymentServices {
                                     "اتغيّر الكارت الافتراضي",
                                     "Default card changed"),
                                     Toast.LENGTH_SHORT).show();
-                            updateWidgets(activity);
+                            Features.onSwitched(activity, component);
                             activity.recreate();
                         } else {
                             Toast.makeText(activity, Lang.t(activity,
@@ -237,6 +237,12 @@ public final class PaymentServices {
      * Direct switch without root: works when WRITE_SECURE_SETTINGS was
      * granted once via adb or Shizuku (pm grant). The grant survives reboot.
      */
+    /** Direct switch attempt (granted permission first, then root). Blocking; call off the UI thread. */
+    public static boolean tryDirectSwitch(Context context, ComponentName component) {
+        return secureSettingsSwitch(context, component)
+                || rootSwitch(context, component);
+    }
+
     private static boolean secureSettingsSwitch(Context context, ComponentName component) {
         if (context.checkSelfPermission(
                 android.Manifest.permission.WRITE_SECURE_SETTINGS)
@@ -350,6 +356,7 @@ public final class PaymentServices {
         for (Entry e : result.payment) {
             if (isVisible(context, e)) visible.add(e);
         }
+        Features.applyOrder(context, visible);
         return visible;
     }
 
